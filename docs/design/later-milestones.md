@@ -57,7 +57,7 @@ The [#202](https://github.com/SEARATS/sp-sounding/issues/202) qualification test
 
 In an isolated **0.3.11.2** trial, Keel loaded the bundled Controls & Settings 0.4.0 before Sounding on Windows and Ubuntu/Proton. One `NativeUi.Button` hid the panel, the overlay stayed visible, and reopening restored the Phases tab. The trial covered only this interaction on the default UI. The [accepted baseline](../verification/milestone-3.md#331a--keel-controls-assessment) remains **0.3.11.1**.
 
-**Approved for #117.** Use sp-controls v0.4.0 for Sounding’s UI. The decision uses the [shared dependency comparison](../verification/milestone-3.md#when-another-mod-loads-controls-first) and accepts the measured extra startup work once per game launch for players who would otherwise run without Controls. The current five-file build still uses direct Noesis. Preview qualification remains open.
+**Approved for #117.** Use sp-controls v0.4.0 for Sounding’s UI. The decision uses the [shared dependency comparison](../verification/milestone-3.md#when-another-mod-loads-controls-first) and accepts the measured extra startup work once per game launch for players who would otherwise run without Controls. The 0.3.12.2 five-file build used direct Noesis. Preview qualification remains open.
 
 **Introducing Controls.** [Matched startup measurements](../verification/recording-checks.md#measuring-the-preview-ui) exceeded 2× in all four comparisons. Each timing is the median of three starts in milliseconds. Totals include Keel preparation and startup for both plugins where applicable, plus Sounding’s active initialization through discovery and input readiness.
 
@@ -94,6 +94,8 @@ Keep the invitation-only Milestone 3 preview on the [existing schedule](../previ
 **Startup scope.** Also test a Keel-only installation and disclose the full difference against direct Noesis without Controls. Approval covers the [measured cost of introducing v0.4.0](#using-sp-controls-in-sounding) on that installation. Investigate further regressions separately. A different release needs a new assessment.
 
 **First visible feedback.** Aim for **100 ms at p95** on either UI. Record and investigate misses, including delays shared by both builds. Missing this target alone blocks neither framework selection nor the preview. The **1.5×** rule still applies to both median and p95 feedback, even below 100 ms. A dropped action is a functional failure.
+
+**#117 timing decision.** For the styled views, use [input-to-rendered-frame timing with independent visual checks](../verification/recording-checks.md#measuring-the-preview-ui). The measured interval ends at the first rendered frame containing the required state. Display latency remains unmeasured. The same thresholds apply. The [one-time exception in #117](../verification/milestone-3.md#331b--styled-development-package) covers only Proton overlay feedback p95 on 0.3.13.1 in that task. Apply the full limits in #118 and on future builds.
 
 The target and the completion and progress limits adapt [Nielsen Norman Group’s response-time guidance](https://www.nngroup.com/articles/response-times-3-important-limits/) to Sounding. A press should visibly register independently of the four-per-second data refresh. A value exactly at a limit passes that limit.
 
