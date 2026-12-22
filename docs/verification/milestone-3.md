@@ -361,3 +361,68 @@ The original host input driver and Unity reported different hold durations. Two 
 **Proton overlay feedback p95 failed.** The baseline interval was 3.16920–3.17041 ms and the candidate interval was 5.79030–5.79211 ms. That gives 1.82636–1.82763×, or about 1.04 ms over the allowed limit. The candidate's second slowest press spent 4.39 ms before the observer received the event and another 1.40 ms before the rendered acknowledgement. Its slowest press was first use and took 6.05 ms, including 4.80 ms after receipt. Neither press coincided with a Sounding refresh or paint. Each command ran later on release. All 44 overlay presses showed feedback in the corresponding input frame. Usable overlay p95 was 366.80 → 367.10 ms. The records do not establish a cause.
 
 **Independent Proton confirmation.** Repeating the same two builds, package hashes, warm launches, and 22 cycles per arm gave 36 of 36 passes. Overlay feedback p95 was 2.84270–2.84371 → 2.39000–2.39101 ms (0.84045–0.84111×). Usable overlay p95 was 366.93 → 350.40 ms. Across both Proton pairs, all 88 overlay presses showed feedback in the input frame. The first excess did not repeat. The two series remain separate. On 19 December 2026 the maintainer approved a **one-time exception for Proton overlay feedback p95 on 0.3.13.1 in #117**. Retain the failed measurement alongside the confirmation. The 1.5× rule still applies to every other comparison, the #118 matrix, and future builds.
+
+## 3.3.1c · Integrated UI matrix
+
+[#118](https://github.com/SEARATS/sp-sounding/issues/118) · **0.3.14.1** · [Tested implementation 7f0ad91](https://github.com/SEARATS/sp-sounding/commit/7f0ad911b0788016292bcfc4e4d1ec240e88901e) based on `dcd25a282dc816790e2205e6f338c98f16eb1e77` · **Blocked**
+
+The game registered a temporary window host when paused. It could leave Sounding without the mission host after Resume. The repair reuses the loaded host attached to the mission without changing game registration. The offline build and six-file package completed with no warnings or errors. All 74 recorder and package groups passed. The controlled view check found four shared refreshes per second and zero warmed allocations. The tested Sounding.dll SHA-256 was `9e89c8d479a30ba095353fb812ec1c9ce838cd040c22c3dd6aeb2024c12f5ab3`.
+
+We compared direct Noesis 0.3.11.1 with the bundled candidate on Sea Power build 26712472, Windows x64 player, Keel 0.9.0, BepInEx 5.4.23.2, and HarmonyX 2.9.0. Seapower-Scripts.dll SHA-256 was `5e9d1a19fb48fefdc1647eeab028021085dc3f34d6151591ec2c6865503a8b44`. The guests ran Windows 11 build 26300 and Ubuntu 26.04.1 with GE-Proton11-16, WineD3D, and a game-specific Mesa 26.0.3 and LLVM 21 profile. Both used a 1920×1080 game display. The optional mods were Alternative Game Interface (AGI) 3.0.0 and R.A.T.S. Pop-Out Windows 2.1.0 with Rigging 1.0.1. "Neither" retains Sounding and Keel. The baseline includes the same optional mods as its candidate.
+
+### Startup
+
+Times are milliseconds of package work in the main menu, rounded to the nearest millisecond. Each arrow runs from baseline to candidate. Shared tests loaded the same external Controls 0.4.0 on each side. The 2× limit applies to those comparisons. Standalone tests measured the cost of introducing Controls. Each platform and mod combination also had one reverse load order check. Three pairs give a median. One pair is a [startup spot check](recording-checks.md#measuring-the-preview-ui).
+
+| Platform | UI mods | Pairs per condition | Shared cold | Shared warm | Standalone cold | Standalone warm | Largest shared ratio |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Windows | Neither | 3 | 3318 → 3428 | 3332 → 3486 | 96 → 3461 | 96 → 3485 | 1.047× |
+| Proton | Neither | 3 | 3605 → 3747 | 3508 → 3593 | 124 → 3631 | 124 → 3653 | 1.040× |
+| Windows | AGI | 3 | 3437 → 3480 | 3408 → 3506 | 104 → 3450 | 99 → 3439 | 1.029× |
+| Proton | AGI | 1 | 4022 → 3646 | 3574 → 3594 | 126 → 3557 | 126 → 3628 | 1.006× |
+| Windows | Pop-Out | 1 | 3329 → 3418 | 3647 → 3427 | 91 → 3436 | 101 → 3410 | 1.027× |
+| Proton | Pop-Out | 1 | 3678 → 3542 | 3641 → 3535 | 121 → 3535 | 137 → 3615 | 0.971× |
+| Windows | Both | 1 | 3421 → 3509 | 3597 → 3429 | 123 → 3477 | 105 → 3409 | 1.026× |
+| Proton | Both | 1 | 3624 → 3536 | 3481 → 3543 | 128 → 3699 | 112 → 3610 | 1.018× |
+
+### Responsiveness
+
+Each build and configuration had fresh calibration, a separate prime, and independent visual checks. We timed Unity input events through the first rendered frame showing feedback and the usable result. Display latency remains unmeasured. Each cycle supplied eight input events, nine scored actions, and one verified export. The two time columns show the largest upper bound across actions for each build in milliseconds. Ratios compare the same action and endpoint on both builds using unrounded times. The tables round upper bounds and ratios up.
+
+The 100 ms feedback target is advisory. For 22 cycles, the tail statistic is nearest-rank p95. The five-cycle runs are [smoke checks](recording-checks.md#measuring-the-preview-ui). Their maxima are diagnostic only. They leave p95 unqualified. The 1.5× median limit applies throughout. The #117 exception does not apply.
+
+| Platform | UI mods | Cycles per build | Tail | Feedback | Usable result | Largest median ratio | Largest tail ratio |
+|---|---|---:|---|---:|---:|---:|---:|
+| Windows | Neither | 22 | p95 | 23.51 → 26.97 | 368.01 → 384.95 | 1.206× | 1.265× |
+| Proton | Neither | 22 | p95 | 25.55 → 25.62 | 382.00 → 381.69 | 1.294× | 1.103× |
+| Windows | AGI | 22 | p95 | 33.33 → 41.83 | 399.81 → 399.82 | 1.001× | 1.260× |
+| Proton | AGI | 22 | p95 | 36.31 → 34.43 | 413.66 → 397.22 | 1.135× | 1.048× |
+| Windows | Pop-Out | 5 | max | 113.60 → 131.76 | 351.33 → 384.97 | 1.249× | 1.240× |
+| Proton | Pop-Out | 5 | max | 149.58 → 198.62 | 356.15 → 356.02 | 1.922× | 1.328× |
+| Windows | Both | 5 | max | 133.92 → 147.95 | 366.49 → 350.19 | 1.126× | 1.201× |
+| Proton | Both | 5 | max | 148.59 → 185.85 | 380.14 → 444.38 | 1.715× | 1.290× |
+
+All eight original pairs and the separate confirmation completed every measured action in under one second. In each five-cycle run, only the first measured panel opening crossed the advisory 100 ms feedback target on either build. All later feedback took under 33.24 ms. We retained every first opening. The observations isolate the delay to first use in these samples. Its cause remains open.
+
+**Proton with Pop-Out alone failed the row result median twice.** The first pair measured 164.70 → 316.46 ms (about 1.92×). Reversing the running order gave 131.52 → 249.75 ms (about 1.90×). In both series, all row presses showed feedback in their input frame, and all row results appeared one frame after the next eligible shared refresh. The median wait for that refresh moved from 47.70 to 182.63 ms and from 0.45 to 131.66 ms, respectively. This explains much of the observed difference. The measured ratios still fail. In the second pair the export result median also failed at 165.94 → 253.61 ms (about 1.53×). Maximum feedback for export and acceptance rose from about 2.06 to 4.06 ms. Those two observations do not establish a p95 regression. The two series remain separate.
+
+**Proton with both mods missed the export result median.** The median rose from 230.58 to 395.33 ms (1.715×). The ZIP was already published at a median of 111.44 → 109.39 ms. Acceptance appeared one frame after the first eligible refresh for all ten exports. The completed state also appeared then in all five baseline samples and two candidate samples. The other three candidate samples took 16 or 17 frames after that refresh. The extra wait was visible in the UI. These data do not show slower ZIP publication. No second pair was run for this configuration within the time limit.
+
+### Mission and window checks
+
+At default scale, the candidate used Intro 01 and Intro 02 without saving. The checks covered readability, shortcuts with the game unfocused, Keel report and text input focus, moving and locking the overlay, individual title controls, resizing during review and export, and recovery across Pause, Resume, and mission changes. The cadence check sampled 480 consecutive focused Unity updates with one recording and three visible windows. Four shared refreshes per second is a ceiling. It does not promise a refresh exactly every 250 ms.
+
+| Configuration | Windows | Ubuntu under Proton |
+|---|---|---|
+| Neither | All three title controls worked. The mission host returned after Pause. 31 refresh intervals, 250.01–268.18 ms. | With the verified graphics profile, 51 intervals, 250.18–279.74 ms. The earlier stall and graphics initialization failure remain separate. |
+| AGI | Snapping, desktop recall, and click-through worked. 31 intervals, 250.00–268.91 ms. | The same placement checks worked. 49 intervals, 250.11–291.82 ms. |
+| Pop-Out | All three views transferred and returned on the single desktop. Closing the game with the panel floating released the controls once. 31 intervals, 250.00–267.36 ms. | The first transfer and return succeeded. The second attempt stalled. A fresh run recovered from display loss while recording and in review. The floating indicator X failed on the second output. 53 intervals, 251.52–398.22 ms. |
+| Both | AGI controlled the overlay. All three views transferred and returned. Review returned to the game with the same selected frame after changing missions. 31 intervals, 250.01–268.32 ms. | AGI recalled the overlay. Both display disconnects recovered the views. The indicator X again failed on the second output. Selection and layout survived the mission change and Resume. 81 intervals, 251.76–314.94 ms. |
+
+**Placement at 110%.** We restarted the player after saving a moved layout and seeding different native positions. On both platforms, Pop-Out restored the panel, AGI restored the overlay, and the indicator used its saved native position. The panel extended 19 pixels below the display, both at the menu and in the mission. The title bar remained accessible. Dragging it up restored the bottom controls. On Windows, the default Freeze on hitch mode caught a 133.8 ms frame during transfer. The panel returned to the game with the same selection. World View appeared dark during the scaled mission. On Proton, World View was visible, and the same recording continued through transfer and return in Continuous mode. The scaled close controls worked on the primary display.
+
+**Limitations to retain for [#64](https://github.com/SEARATS/sp-sounding/issues/64).** Windows had one display. The Ubuntu guest used a temporary 1280×720 output to the right of the primary. Physical monitor behavior remains unverified. The second transfer stall left the game thread waiting in Wine and X11 while creating a layered window. The drawing thread was waiting in X11 error handling. The cause remains open. Dismissing the indicator worked on the game display and when floating on the single display. Its X highlighted without closing it on the second output. AGI kept a moved position after Escape, including on its own settings window. Windows also lost tactical map terrain after a mission change, including with recording idle and all Sounding windows closed. That observation does not isolate the cause.
+
+Earlier results stay separate. The previous Windows setup gave 34/36 comparisons and then 36/36 on confirmation. The original Proton startup and the separate N2 attempt both stalled. A later Windows mission exposed the stale host on 0.3.13.1. On the repaired build, Ubuntu stalled during mission loading, and an intermediate graphics profile failed to initialize before the verified profile ran. Restoring a guest never changes a failed result.
+
+**Decision.** The bundled UI misses the [original acceptance criteria](../design/later-milestones.md#preview-decision-for-bundled-controls). Keep #118 and [phase #94](https://github.com/SEARATS/sp-sounding/issues/94) open. No #52 clearance. Recheck the affected paths after a fix. If the blocker persists or the evidence remains insufficient, verify the direct Noesis fallback without Controls on the actual package before any preview.
