@@ -209,13 +209,31 @@ internal static class FrameBoundaryFixture
             throw new InvalidDataException("Unsaved discard bypassed confirmation.");
         var queue = typeof(Plugin).GetMethod("Queue", flags)!.CreateDelegate<Action<ViewCommand, Guid>>(plugin);
         var firstPrompt = panel.ConfirmationId;
+        // The indicator may have consumed the shared update before Stop. A shortcut
+        // can request a dialog before the first panel has attached and painted it.
+        if (NativeWindows.Last?.panel?.ConfirmationId != firstPrompt)
+        {
+            queue(ViewCommand.Dismiss, firstPrompt);
+            update();
+            if (panel.ConfirmationId != firstPrompt || captures.Frozen != frozen)
+                throw new InvalidDataException("A response without a painted source reached the prompt.");
+            Console.WriteLine("  Refused an unattached Dismiss. The same capture and prompt are still pending.");
+        }
+        if (!SpinWait.SpinUntil(() =>
+            {
+                update();
+                return NativeWindows.Last?.panel is { Attached: true } view &&
+                    view.Target == first && view.ConfirmationId == firstPrompt;
+            }, TimeSpan.FromSeconds(2)))
+            throw new InvalidDataException("Discard never reached the current visual.");
         Press(Key.D);
         if (panel.ConfirmationId != firstPrompt || captures.Frozen != frozen)
             throw new InvalidDataException("Repeated or held Discard confirmed a prompt.");
         queue(ViewCommand.Dismiss, firstPrompt);
         update();
-        if (panel.Confirmation != ViewCommand.None || captures.Frozen != frozen)
-            throw new InvalidDataException("Refusing Discard lost the capture.");
+        if (captures.Frozen != frozen) throw new InvalidDataException("Refusing Discard lost the capture.");
+        if (panel.Confirmation != ViewCommand.None || NativeWindows.Last?.panel?.ConfirmationId != Guid.Empty)
+            throw new InvalidDataException("Refusing the painted Discard did not close the prompt.");
         Press(Key.D);
         queue(ViewCommand.Confirm, firstPrompt);
         update();
