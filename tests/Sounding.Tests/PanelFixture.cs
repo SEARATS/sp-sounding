@@ -20,6 +20,7 @@ internal static class PanelFixture
     {
         CheckMarkup();
         CheckPlacement();
+        WindowHostsFixture.Run();
         WindowTransfer transfer = default;
         Check(transfer.Wait(true, false) && !transfer.Wait(true, false),
             "A missing destination must recover after one refresh.");

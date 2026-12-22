@@ -83,11 +83,11 @@ namespace Sounding
         /// </remarks>
         internal void Paint(CapturePanel model, CaptureSession session, CaptureView due)
         {
-            var next = WindowHostManager.InstanceExists(false) ? WindowHostManager.Instance.CurrentHost : null;
-            if (next?.AssociatedObject is FrameworkElement element ? !element.IsLoaded : true) next = null;
-            if (next != host || (fallback != null && !fallback.IsLoaded)) Hide();
+            var (next, menu) = WindowHosts.Resolve(host, fallback);
+            if (next != host || menu != fallback) Hide();
             if (host == null && fallback == null) scene = SceneManager.GetActiveScene();
             host = next;
+            fallback = menu;
             // Pause and after-action menus have their own hosts. Do not copy
             // mission windows onto their controls or persist menu coordinates.
             bool inMission = host?.AssociatedObject is MainGameView;
@@ -100,17 +100,7 @@ namespace Sounding
             }
             wasInMission = inMission;
 
-            if (host == null && fallback == null)
-            {
-                // Menu screens can have a Noesis view without the mission window host.
-                foreach (var view in UnityEngine.Object.FindObjectsByType<NoesisView>(FindObjectsSortMode.None))
-                {
-                    if (!view.isActiveAndEnabled || view.Content == null || !view.Content.IsLoaded) continue;
-                    fallback = FirstGrid(view.Content, 0);
-                    if (fallback != null) break;
-                }
-                if (fallback == null) return;
-            }
+            if (host == null && fallback == null) return;
 
             var bounds = host?.AssociatedObject as FrameworkElement ?? fallback!;
             // The pop-out host can outlive its destination. Restore all transferred
@@ -182,20 +172,6 @@ namespace Sounding
         /// <summary>Follows the persistent host item to the visual currently bound at the destination.</summary>
         private static Surface? Current(Surface? surface) =>
             surface?.Item is HostItem item ? item.Current : surface;
-
-        /// <summary>Searches at most six visual levels below the root for a menu window container.</summary>
-        private static Grid? FirstGrid(DependencyObject item, int depth)
-        {
-            if (item is Grid grid) return grid;
-            if (depth >= 6) return null;
-            int count = VisualTreeHelper.GetChildrenCount(item);
-            for (int i = 0; i < count; i++)
-            {
-                var match = FirstGrid(VisualTreeHelper.GetChild(item, i), depth + 1);
-                if (match != null) return match;
-            }
-            return null;
-        }
 
         /// <summary>Requests recovery and resets only the placement preferences Sounding manages.</summary>
         internal void Reset()

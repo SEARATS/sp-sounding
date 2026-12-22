@@ -143,18 +143,14 @@ namespace UnityEngine.SceneManagement
 
 namespace SeapowerUI
 {
-    internal sealed class MissionEditorView
-    {
-        internal bool IsLoaded { get; set; }
-    }
+    internal sealed class MissionEditorView : Noesis.FrameworkElement { }
 
     internal sealed class WindowHostManager
     {
         /// <summary>Reports whether a window host has been assigned.</summary>
         internal static bool InstanceExists(bool create) => Instance.CurrentHost != null;
         internal static WindowHostManager Instance { get; } = new();
-        internal WindowHostManager? CurrentHost { get; set; }
-        internal object? AssociatedObject { get; set; }
+        internal WindowHost? CurrentHost { get; set; }
     }
 }
 
