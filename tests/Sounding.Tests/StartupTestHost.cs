@@ -19,6 +19,8 @@ namespace Sounding
         internal string? ReviewTarget(ViewCommand action) => null;
         /// <summary>Leaves the model unchanged because this host has no text editors.</summary>
         internal void ReadEdits(CapturePanel model, CaptureSession session) { }
+        /// <summary>Receives command feedback without creating or refreshing a host.</summary>
+        internal void ShowFeedback(CapturePanel model, CaptureSession session) { }
         /// <summary>Records the latest host to receive a paint request.</summary>
         internal void Paint(CapturePanel model, CaptureSession session, CaptureView due) { _ = config; Last = this; }
         /// <summary>Leaves placement unchanged in the windowless host.</summary>

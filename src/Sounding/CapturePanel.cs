@@ -10,6 +10,9 @@ using System.Threading.Tasks;
 
 namespace Sounding
 {
+    [Flags]
+    internal enum PanelFeedback { None = 0, Bookmark = 1, Export = 2 }
+
     internal enum ViewCommand
     {
         None, Panel, Overlay, Indicator, Place, Reset, Budget, Arm, Mark, Freeze, Stop, Cancel,
@@ -37,6 +40,9 @@ namespace Sounding
         private readonly CaptureWriter writer;
         private Task<string>? export;
         private Guid exportId;
+        private PanelFeedback pendingFeedback;
+        internal PanelFeedback Feedback { get; private set; }
+        internal bool ExportPending => export != null;
 
         /// <summary>Uses the supplied writer for controlled publication tests or the normal recording writer.</summary>
         internal CapturePanel(CaptureWriter? writer = null) => this.writer = writer ?? new CaptureWriter();
@@ -116,7 +122,27 @@ namespace Sounding
         {
             PollNotes(session);
             if (Confirmation != ViewCommand.None && confirming != Context(session)) Dismiss();
+            // The task settles after publication and lease release. Observe it on the game
+            // thread before taking a due snapshot, even if it missed the last one by a tick.
+            if (export != null && export.IsCompleted)
+            {
+                if (exportId == Target && exportId == Identity(session) && session.Frozen is FrozenCapture held)
+                {
+                    if (export.IsFaulted)
+                        Message = "Export failed. " + export.Exception!.GetBaseException().Message;
+                    else
+                        Message = export.IsCanceled ? "Export canceled." : held.Annotations.Error != null ?
+                            SaveProblem(held.Annotations) : "Saved to " + export.Result;
+                    pendingFeedback |= PanelFeedback.Export;
+                }
+                export = null;
+            }
+
             CaptureView due = Views.Refresh(session);
+            // A full paint already includes these controls. Never start another data refresh.
+            Feedback = pendingFeedback != PanelFeedback.None && due == CaptureView.None &&
+                Views.PanelVisible && Target == Identity(session) ? pendingFeedback : PanelFeedback.None;
+            pendingFeedback = PanelFeedback.None;
             if ((due & CaptureView.Overlay) != 0)
             {
                 OverlayPhase = ShowActive && session.IsSampling ? session.History?.Phases.Active?.Start : null;
@@ -137,18 +163,6 @@ namespace Sounding
             if (frozen != null && !wasFrozen) Reviewing = true;
             wasFrozen = frozen != null;
             Review.Refresh(session, Views, PhasesTab && Reviewing);
-            if (export != null && export.IsCompleted)
-            {
-                if (exportId == Target)
-                {
-                    if (export.IsFaulted)
-                        Message = "Export failed. " + export.Exception!.GetBaseException().Message;
-                    else
-                        Message = export.IsCanceled ? "Export canceled." : frozen?.Annotations.Error != null ?
-                            SaveProblem(frozen.Annotations) : "Saved to " + export.Result;
-                }
-                export = null;
-            }
             return due;
         }
 
@@ -281,13 +295,17 @@ namespace Sounding
             {
                 case ViewCommand.ReviewPage: Reviewing = !Reviewing; return;
                 case ViewCommand.ShowActive: ShowActive = !ShowActive; return;
+                case ViewCommand.SelectBookmark:
+                    // Moving within the displayed bookmark list changes no frame, scope, or statistics.
+                    if (target == Target && pinnedEnd != Review.BookmarkId && Review.Choose(command, pinnedEnd))
+                        pendingFeedback |= PanelFeedback.Bookmark;
+                    return;
                 case ViewCommand.Scope:
                 case ViewCommand.WholeCapture:
                 case ViewCommand.SelectPhase:
                 case ViewCommand.Expand:
                 case ViewCommand.EarlierPhases:
                 case ViewCommand.LaterPhases:
-                case ViewCommand.SelectBookmark:
                 case ViewCommand.JumpBookmark:
                 case ViewCommand.Previous:
                 case ViewCommand.Next:
@@ -359,6 +377,7 @@ namespace Sounding
                     exportId = target;
                     export = writer.ExportAsync(session, target, exportRoot, Scenario, Views.Selected(session)?.Number);
                     Message = "Writing capture...";
+                    pendingFeedback |= PanelFeedback.Export;
                     return;
             }
         }

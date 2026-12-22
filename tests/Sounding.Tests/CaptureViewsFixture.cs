@@ -72,8 +72,94 @@ internal static class CaptureViewsFixture
         Check(views.State == CaptureState.Frozen && views.LastSecond.Fps == 50, "Frozen window drifted.");
         CheckMedianWindow();
         CheckRefreshCost();
+        CheckPanelTiming(-1);
+        CheckPanelTiming(0);
+        CheckPanelTiming(1);
+        CheckPanelTiming(1, fail: true);
         CheckLifetime();
         Console.WriteLine("PASS capture views: 4 shared refreshes, zero warmed bytes, five-second medians, 60 ms peak, 80 FPS, fallback gap, 50 FPS, frozen selection, and released histories");
+    }
+
+    /// <summary>Moves a selection and a real ZIP publication across the shared refresh boundary.</summary>
+    private static void CheckPanelTiming(int offset, bool fail = false)
+    {
+        long now = 0;
+        CaptureSampling source = null!;
+        using var startup = new StartupSession(() => { }, new SessionClock(() => now, 1000, DateTimeOffset.UnixEpoch),
+            s => source = s);
+        var session = startup.Captures;
+        WaitCallback? write = null;
+        int submissions = 0;
+        var panel = new CapturePanel(new CaptureWriter(enqueue: job => { submissions++; write = job; return true; }));
+        var root = Scratch();
+        try
+        {
+            session.StartCapture();
+            source.SampleFrame(now, now += 15);
+            Check(session.Mark(), "Missing first bookmark.");
+            source.SampleFrame(now, now += 15);
+            Check(session.Mark(), "Missing second bookmark.");
+            session.Stop();
+            var frozen = session.Frozen!;
+            var id = session.CaptureId!.Value;
+            void Click(ViewCommand action, string? mark = null) =>
+                panel.Apply(action, id, startup, StartupGate.Ready, fail ? "relative" : root, mark);
+            Click(ViewCommand.Panel);
+            Click(ViewCommand.PhasesTab);
+            Click(ViewCommand.Overlay);
+            int refreshes = 0, changes = 0;
+            long? selection = null, acceptance = null, completion = null;
+            string? second = null;
+            for (now = 100; now < 1100; now++)
+            {
+                if (now == 200) Click(ViewCommand.LaterBookmark, "missing");
+                if (now == 350 + offset)
+                {
+                    second = panel.Review.After;
+                    Check(second != null && panel.Review.BookmarkId != second, "No next bookmark.");
+                    Click(ViewCommand.LaterBookmark, second);
+                    Check(panel.Review.BookmarkId == second, "The command did not select its painted target.");
+                }
+                if (now == 560 || now == 561) Click(ViewCommand.Export);
+                if (now == 600 + offset)
+                {
+                    Check(submissions == 1 && session.State == CaptureState.Writing && frozen.PublishedPath == null &&
+                        !session.Finish(id), "Duplicate export or premature Finish.");
+                    write!(null);
+                }
+                var due = panel.Refresh(session);
+                var feedback = panel.Feedback;
+                bool full = due != CaptureView.None;
+                if (full)
+                {
+                    refreshes++;
+                    Check(due == (CaptureView.Panel | CaptureView.Overlay) && (now - 100) % 250 == 0 &&
+                        feedback == PanelFeedback.None, "A partial update displaced or duplicated a full refresh.");
+                }
+                if (feedback != PanelFeedback.None) changes++;
+                if ((full || (feedback & PanelFeedback.Bookmark) != 0) && second != null &&
+                    panel.Review.BookmarkId == second && panel.Review.After == null && panel.Review.Before != null)
+                    selection ??= now;
+                if (full || (feedback & PanelFeedback.Export) != 0)
+                {
+                    if (panel.Message == "Writing capture...") acceptance ??= now;
+                    if (panel.Message.StartsWith("Saved to ") || panel.Message.StartsWith("Export failed.")) completion ??= now;
+                }
+                Check(!panel.Message.StartsWith("Saved to ") || frozen.PublishedPath != null, "Announced an unpublished export.");
+            }
+            Console.WriteLine($"  Offset {offset} ms, failure {fail}: selection {selection}, accepted {acceptance}, " +
+                $"completed {completion}, shared {refreshes}, partial {changes}, submissions {submissions}.");
+            Check(refreshes == 4 && changes == (offset == 0 ? 1 : 3) && submissions == 1 &&
+                selection == 350 + offset && acceptance == 560 && completion == 600 + offset,
+                "Command feedback waited for or repeated a shared refresh.");
+            if (fail)
+                Check(panel.Message.StartsWith("Export failed.") && frozen.PublishedPath == null && !session.Finish(id),
+                    "Failed publication appeared saved.");
+            else
+                Check(frozen.PublishedPath is string path && path.EndsWith(".zip") && panel.Message == "Saved to " + path &&
+                    CaptureReader.Open(path).Selected?.Number == 2 && session.Finish(id), "Published selection or Finish failed.");
+        }
+        finally { Directory.Delete(root, true); }
     }
 
     /// <summary>Compares the five-second median with raw observations even when several share a column.</summary>

@@ -386,7 +386,7 @@ namespace Sounding
                 action >= ViewCommand.Branch1 && action <= ViewCommand.JumpBookmark ? windows?.ReviewTarget(action) : null;
         }
 
-        /// <summary>Paints only due views and isolates a failed refresh until the panel shortcut retries it.</summary>
+        /// <summary>Paints due data or pending command feedback and isolates failures until the panel shortcut retries.</summary>
         private void RefreshWindows()
         {
             if (uiFailed || session == null) return;
@@ -401,7 +401,11 @@ namespace Sounding
                 panel ??= new CapturePanel();
                 panel.ControlNotice = control?.Notice;
                 var due = panel.Refresh(captures);
-                if (due == CaptureView.None) return;
+                if (due == CaptureView.None)
+                {
+                    if (panel.Feedback != PanelFeedback.None) windows?.ShowFeedback(panel, captures);
+                    return;
+                }
                 if (windows == null)
                 {
                     panel.BeginHint = KeyHint(beginKey) + "  ·  Blank label uses the next ID";

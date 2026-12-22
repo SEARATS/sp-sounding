@@ -1,14 +1,17 @@
 // Sounding · Native window host selection
 //
 // Purpose
-//   Recover the live mission host after a temporary menu replaces the registered host.
+//   Recover the live mission host and preserve one logical item per transferable window.
 // Responsibilities
 //   Prefer loaded game hosts, reuse the current surface container, and find a menu grid only as a fallback.
+//   Bind only the current visual when a presenter changes.
 
+using System.Collections.Generic;
 using Noesis;
 using Noesis.Interactivity;
 using SeapowerUI;
 using UnityEngine;
+using Window = SeapowerUI.Window;
 
 namespace Sounding
 {
@@ -55,5 +58,56 @@ namespace Sounding
             }
             return null;
         }
+    }
+
+    // Pop-Out remembers a host item by its CLR type name. Sharing the base Window
+    // type here would cause one view's monitor preference to move the other two.
+    internal abstract class HostItem
+    {
+        private readonly CapturePanel model;
+        private readonly IList<object> home;
+        internal Surface Current { get; private set; }
+
+        /// <summary>Retains a stable item and the original host list across presentation changes.</summary>
+        protected HostItem(Surface surface, CapturePanel model, IList<object> home)
+        {
+            Current = surface;
+            this.model = model;
+            this.home = home;
+        }
+
+        // Noesis binds the destination presenter after removing the source.
+        // A visual cannot have two parents. Keep the data item, replace only
+        // the unloaded visual, and never read a retired native window.
+        /// <summary>Provides the visual for the destination's Window binding, or null after retirement.</summary>
+        /// <remarks>Reading this property may rebuild a detached surface and transfer pending edits.</remarks>
+        public Window? Window
+        {
+            get
+            {
+                if (Current.Retired) return null;
+                if (Current.Detached) Current = Current.Rebind(model);
+                Current.PreparePresentation(home.Contains(this));
+                return Current.Window;
+            }
+        }
+    }
+
+    internal sealed class SoundingPanel : HostItem
+    {
+        /// <summary>Gives the panel a distinct type for Pop-Out placement memory.</summary>
+        internal SoundingPanel(Surface view, CapturePanel model, IList<object> home) : base(view, model, home) { }
+    }
+
+    internal sealed class SoundingOverlay : HostItem
+    {
+        /// <summary>Keeps the overlay's remembered destination independent of the panel.</summary>
+        internal SoundingOverlay(Surface view, CapturePanel model, IList<object> home) : base(view, model, home) { }
+    }
+
+    internal sealed class SoundingIndicator : HostItem
+    {
+        /// <summary>Keeps the recording indicator's monitor preference separate from the other views.</summary>
+        internal SoundingIndicator(Surface view, CapturePanel model, IList<object> home) : base(view, model, home) { }
     }
 }

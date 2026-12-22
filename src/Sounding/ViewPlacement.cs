@@ -15,6 +15,11 @@ namespace Sounding
     internal struct WindowTransfer
     {
         private bool waited;
+
+        /// <summary>Insets the floating indicator's title controls past Pop-Out's eight-pixel resize edges at 720p.</summary>
+        internal static float TitleInset(CaptureView view, bool home) =>
+            !home && view == CaptureView.Indicator ? 15 : 0;
+
         /// <summary>Allows one refresh for a visible transfer unless immediate recovery was requested.</summary>
         internal bool Wait(bool visible, bool recover)
         {
@@ -28,6 +33,7 @@ namespace Sounding
     // from the resolved coordinate so changing the viewport never saves a clamped X.
     internal sealed class ViewPlacement
     {
+        internal const float TitleHeight = 26;
         private const float Right = -1;
         private const float Inset = 18;
         private readonly ConfigEntry<float> x, y;
@@ -57,9 +63,21 @@ namespace Sounding
         internal (float X, float Y) Resolve(float hostWidth, float hostHeight, float width, float height)
         {
             float left = x.Value == Right ? hostWidth - width - Inset : x.Value;
-            return (Math.Max(0, Math.Min(left, hostWidth - width)),
-                    Math.Max(0, Math.Min(y.Value, hostHeight - height)));
+            return Fit(left, y.Value, hostWidth, hostHeight, width, height);
         }
+
+        /// <summary>Fits the scrolling body below a restored title while retaining room for the fixed controls.</summary>
+        internal static float PanelHeight(float hostHeight, float top = 0)
+        {
+            float preferred = Math.Min(830, hostHeight - 100);
+            float available = (float)Math.Floor(hostHeight - Math.Max(0, top) - TitleHeight);
+            return Math.Max(490, Math.Min(preferred, available));
+        }
+
+        /// <summary>Fits the visual only. An oversized window keeps its top left corner accessible.</summary>
+        internal static (float X, float Y) Fit(float left, float top, float hostWidth, float hostHeight,
+            float width, float height) =>
+            (Math.Max(0, Math.Min(left, hostWidth - width)), Math.Max(0, Math.Min(top, hostHeight - height)));
 
         /// <summary>Persists a completed move as nonnegative in-game coordinates.</summary>
         internal void Save(float left, float top)

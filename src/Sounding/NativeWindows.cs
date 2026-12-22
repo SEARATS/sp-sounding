@@ -73,6 +73,17 @@ namespace Sounding
         internal void ReadEdits(CapturePanel model, CaptureSession session) =>
             Current(panel)?.ReadEdits(model, session);
 
+        /// <summary>Updates only the affected controls on the live panel for the same recording.</summary>
+        internal void ShowFeedback(CapturePanel model, CaptureSession session)
+        {
+            var surface = Current(panel);
+            if (surface == null || surface.Detached || surface.Target != model.Target) return;
+            if ((model.Feedback & PanelFeedback.Bookmark) != 0 && model.PhasesTab && model.Reviewing)
+                ViewContent.Bookmark(surface, model.Review);
+            if ((model.Feedback & PanelFeedback.Export) != 0)
+                ViewContent.Publication(surface, model, session);
+        }
+
         /// <summary>Reconciles the requested views with the current game or menu host.</summary>
         /// <param name="model">Persistent panel state shared by the original and replacement visuals.</param>
         /// <param name="session">Recorder supplying identity and measurements on the game thread.</param>
@@ -229,58 +240,6 @@ namespace Sounding
         }
     }
 
-    // Pop-Out remembers a host item by its CLR type name. Sharing the base Window
-    // type here would cause one view's monitor preference to move the other two.
-    internal abstract class HostItem
-    {
-        private readonly CapturePanel model;
-        private readonly IList<object> home;
-        internal Surface Current { get; private set; }
-
-        /// <summary>Retains a stable item and the original host list across presentation changes.</summary>
-        protected HostItem(Surface surface, CapturePanel model, IList<object> home)
-        {
-            Current = surface;
-            this.model = model;
-            this.home = home;
-        }
-
-        // Noesis binds the destination presenter after removing the source.
-        // A visual cannot have two parents. Keep the data item, replace only
-        // the unloaded visual, and never read a retired native window.
-        /// <summary>Provides the visual for the destination's Window binding, or null after retirement.</summary>
-        /// <remarks>Reading this property may rebuild a detached surface and transfer pending edits.</remarks>
-        public Window? Window
-        {
-            get
-            {
-                if (Current.Retired) return null;
-                if (Current.Detached) Current = Current.Rebind(model);
-                Current.PreparePresentation(home.Contains(this));
-                return Current.Window;
-            }
-        }
-    }
-
-    internal sealed class SoundingPanel : HostItem
-    {
-        /// <summary>Gives the panel a distinct type for Pop-Out placement memory.</summary>
-        internal SoundingPanel(Surface view, CapturePanel model, IList<object> home) : base(view, model, home) { }
-    }
-
-    internal sealed class SoundingOverlay : HostItem
-    {
-        /// <summary>Keeps the overlay's remembered destination independent of the panel.</summary>
-        internal SoundingOverlay(Surface view, CapturePanel model, IList<object> home) : base(view, model, home) { }
-    }
-
-    internal sealed class SoundingIndicator : HostItem
-    {
-        /// <summary>Keeps the recording indicator's monitor preference separate from the other views.</summary>
-        internal SoundingIndicator(Surface view, CapturePanel model, IList<object> home) : base(view, model, home) { }
-    }
-
-
     internal sealed class Surface : IDisposable
     {
         internal readonly Window Window;
@@ -330,6 +289,7 @@ namespace Sounding
             Item = Window;
             Window.Name = name;
             Window.Width = root.Width;
+            Window.Padding = new Thickness(0);
             Window.Header = "SOUNDING    /    " + kind.ToString().ToUpperInvariant();
             Window.Content = root;
             Window.CanResize = false;
@@ -432,6 +392,9 @@ namespace Sounding
             // example 480,480) must never become AGI's saved in-game layout.
             // The host item keeps its stable type on both displays.
             if (!home) Window.Name = "FloatingProfiler" + kind;
+            // The secondary host forwards hover over its resize band but can consume the press.
+            float inset = WindowTransfer.TitleInset(kind, home);
+            Window.Padding = new Thickness(0, inset, inset, 0);
         }
 
         /// <summary>Replaces a detached visual while preserving the item, position, pending edits, and painted targets.</summary>
@@ -609,7 +572,8 @@ namespace Sounding
         {
             SizePanel(bounds.ActualHeight);
             // Seed a default before optional hosts restore their own layouts.
-            (Window.X, Window.Y) = placement.Resolve(bounds.ActualWidth, bounds.ActualHeight, Window.Width, 26);
+            (Window.X, Window.Y) = placement.Resolve(bounds.ActualWidth, bounds.ActualHeight, Window.Width,
+                panelHeight + ViewPlacement.TitleHeight);
             homePosition = (Window.X, Window.Y);
             Position();
             Managed = owners.Manages(Window);
@@ -617,11 +581,12 @@ namespace Sounding
 
         // Pop-Out can keep the texture size it measured at transfer. Reserve the
         // footer even when switching from short controls to a long frozen review.
-        /// <summary>Reserves a stable panel height within the supported range for scrolling review.</summary>
-        private void SizePanel(float height)
+        /// <summary>Changes the scrollable space only on home layout changes, before any transfer.</summary>
+        private void SizePanel(float height, float top = 0)
         {
-            if (kind == CaptureView.Panel)
-                root.Height = panelHeight = Math.Max(490, Math.Min(830, height - 100));
+            if (kind != CaptureView.Panel) return;
+            float size = ViewPlacement.PanelHeight(height, top);
+            if (size != panelHeight) root.Height = panelHeight = size;
         }
 
         /// <summary>Updates interaction and constrains home placement without persisting a floating host's coordinates.</summary>
@@ -637,20 +602,39 @@ namespace Sounding
             // The host is available before the new window has a visual parent.
             // Only resolve on layout changes so a refresh cannot undo an ongoing drag.
             float width = bounds.ActualWidth, height = bounds.ActualHeight, content = Window.ActualHeight;
-            if (dragHeader == null && width > 0 && height > 0 &&
-                (width != hostWidth || height != hostHeight || content != windowHeight))
+            if (dragHeader != null) return;
+            if (kind == CaptureView.Panel && Window.IsLoaded && Screen.width > 0 && Screen.height > 0)
+            {
+                // The host can extend past the scaled game viewport. Convert its visible
+                // bottom-right corner to the same units as the window's translation.
+                var edge = Window.PointFromScreen(new Point(Screen.width, Screen.height));
+                width = Math.Min(width, position.X + edge.X);
+                height = Math.Min(height, position.Y + edge.Y);
+            }
+            if (width > 0 && height > 0 && (width != hostWidth || height != hostHeight || content != windowHeight))
             {
                 hostWidth = width;
-                if (height != hostHeight) SizePanel(height);
+                SizePanel(height, Managed ? Window.Y : 0);
                 hostHeight = height;
                 windowHeight = content;
+                if (kind == CaptureView.Panel)
+                {
+                    content = panelHeight + ViewPlacement.TitleHeight;
+                    if (Managed)
+                    {
+                        // Pop-Out remembers PositionChanged. If even the minimum body will not fit
+                        // below its origin, bring the visual into reach without changing that origin.
+                        (position.X, position.Y) = ViewPlacement.Fit(Window.X, Window.Y, width, height, Window.Width, content);
+                        return;
+                    }
+                }
                 if (Managed)
                 {
-                    // Honor the mod's restored position. Only rescue an unreachable title.
+                    // The passive displays retain their title-only rescue policy.
                     if (Window.X < 0 || Window.X + Window.Width > width)
                         Window.X = Math.Max(0, Math.Min(Window.X, width - Window.Width));
-                    if (Window.Y < 0 || Window.Y + 26 > height)
-                        Window.Y = Math.Max(0, Math.Min(Window.Y, height - 26));
+                    if (Window.Y < 0 || Window.Y + ViewPlacement.TitleHeight > height)
+                        Window.Y = Math.Max(0, Math.Min(Window.Y, height - ViewPlacement.TitleHeight));
                 }
                 else (Window.X, Window.Y) = placement.Resolve(width, height, Window.Width, content);
                 Position();
@@ -658,7 +642,11 @@ namespace Sounding
         }
 
         /// <summary>Mirrors a game window position change in its render transform.</summary>
-        private void Moved(object sender, Noesis.EventArgs args) => Position();
+        private void Moved(object sender, Noesis.EventArgs args)
+        {
+            Position();
+            if (Managed && kind == CaptureView.Panel && !away) InvalidatePlacement();
+        }
         /// <summary>Translates the visual to the game window's current host coordinates.</summary>
         private void Position()
         {
@@ -687,8 +675,7 @@ namespace Sounding
                 return;
             }
             Managed = owners.Manages(Window);
-            if (Managed) return;
-            placement.Save(Window.X, Window.Y);
+            if (!Managed) placement.Save(Window.X, Window.Y);
             InvalidatePlacement();
         }
 

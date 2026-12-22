@@ -88,6 +88,10 @@ internal static class PanelFixture
                 Check(slot.Name.LocalName == "ContentPresenter" && (string?)slot.Attribute("Grid.Column") == "1" &&
                     (string?)slot.Attribute("ContentTemplate") == "{TemplateBinding ButtonsTemplate}",
                     "The header needs a dedicated button presenter for AGI.");
+                Check((string?)slot.Attribute("Margin") == "{TemplateBinding Padding}" &&
+                    (string?)slot.Attribute("Height") == "26" && slot.Parent!.Attribute("Height") == null &&
+                    (string?)document.Descendants().First(e => e.Name.LocalName == "RowDefinition").Attribute("Height") == "Auto",
+                    "The indicator must reserve the floating host's resize band without clipping the title.");
             }
             if (view == "TitleButtons")
             {
@@ -95,6 +99,14 @@ internal static class PanelFixture
                 Check(close.Name.LocalName == "Button" && close.Parent?.Name.LocalName == "StackPanel" &&
                     (string?)close.Parent.Attribute("Orientation") == "Horizontal",
                     "The close button needs a shared row for optional title commands.");
+                const float scale = 720f / 1080;
+                float inset = WindowTransfer.TitleInset(CaptureView.Indicator, false);
+                Check((string?)close.Attribute("Width") == "26" && (string?)close.Attribute("Height") == "26" &&
+                    inset * scale >= 8 + 1,
+                    "The floating X intersects the resize band at 720p.");
+                Check(WindowTransfer.TitleInset(CaptureView.Indicator, true) == 0 &&
+                    WindowTransfer.TitleInset(CaptureView.Panel, false) == 0 &&
+                    WindowTransfer.TitleInset(CaptureView.Overlay, false) == 0, "Changed an unrelated title.");
             }
             if (view != "Panel") continue;
             Check((string?)labels["Identity"].Attribute("TextWrapping") == "Wrap",
@@ -115,6 +127,34 @@ internal static class PanelFixture
         }
     }
 
+    /// <summary>Replays both saved 110% layouts and exercises resize, drag, and native preference recovery.</summary>
+    private static void CheckPanelBounds(ViewPlacement panel)
+    {
+        const float left = 492, top = 143, width = 578, title = ViewPlacement.TitleHeight;
+        const float scaled = 1080 / 1.1f;
+        Check(ViewPlacement.PanelHeight(1080, top) == 830 && ViewPlacement.PanelHeight(scaled, top) == 812 &&
+            ViewPlacement.PanelHeight(scaled, 53.3f / 1.1f) == 830, "Unexpected body height before or after a drag.");
+        foreach (float height in new[] { 1080, scaled, 720, 600, 516, 480, 1080 })
+        {
+            float body = ViewPlacement.PanelHeight(height, top);
+            var shown = ViewPlacement.Fit(left, top, 1920, height, width, body + title);
+            Check(shown.X == left && shown.Y == (height >= 720 ? top : Math.Max(0, height - 516)),
+                "Moved a fitting origin or lost the title when space ran out.");
+            Check(body >= 490 && body <= 830 && (height < 516 || shown.Y + title + body <= height),
+                "The header or fixed footer did not fit the viewport.");
+        }
+        float bottom = (top + title + ViewPlacement.PanelHeight(scaled, top)) * 1.1f;
+        Check(Math.Abs(bottom - 1079.1f) < 0.01f && bottom - 15 * 1.1f < 1080,
+            "The 110% panel or its bottom row is clipped.");
+        panel.Save(left, top);
+        var native = panel.Resolve(1920, scaled, width, ViewPlacement.PanelHeight(scaled) + title);
+        Check(native.X == left && native.Y == scaled - 856 && panel.Resolve(1920, 1080, width, 856) == (left, top),
+            "Native layout adopted the managed height or overwrote a saved coordinate.");
+        Check(ViewPlacement.Fit(480, 300, 800, 720, width, 516) == (222, 204) &&
+            ViewPlacement.Fit(-80, -1, 500, 480, width, 516) == (0, 0), "Lost an edge on a smaller display.");
+        Console.WriteLine($"  Managed 110% panel bottom {bottom:F1} px, footer bottom {bottom - 15 * 1.1f:F1} px.");
+    }
+
     /// <summary>Verifies anchors, viewport clamping, preference migration, and bounded transfer waiting.</summary>
     private static void CheckPlacement()
     {
@@ -123,6 +163,7 @@ internal static class PanelFixture
         var overlay = new ViewPlacement(config, CaptureView.Overlay);
         var indicator = new ViewPlacement(config, CaptureView.Indicator);
         Check(panel.Resolve(1920, 1080, 540, 546) == (320, 55), "Panel moved.");
+        CheckPanelBounds(panel);
         foreach (float width in new[] { 1280f, 1536f, 1920f, 2560f })
         {
             var a = indicator.Resolve(width, 720, 207, 58);
@@ -247,6 +288,12 @@ internal static class PanelFixture
         tick();
         Check(NativeWindows.Last == windows, "A panel click bypassed Keel.");
         reportOpen = false;
+        Application.Focused = false;
+        windows.Click(ViewCommand.Panel, Guid.Empty);
+        tick();
+        Application.Focused = true;
+        tick();
+        Check(NativeWindows.Last == windows, "A queued background click closed the panel or replayed on focus.");
         windows.Click(ViewCommand.Panel, Guid.Empty);
         tick();
         Check(NativeWindows.Last == null, "Hidden idle host retained.");

@@ -21,6 +21,32 @@ namespace Sounding
         private static string Counter(CounterValue value, double divisor = 1, string unit = "") =>
             value.Value is long n ? (divisor == 1 ? n.ToString("N0") : Number(n / divisor, unit)) : value.Reason.ToString();
 
+        /// <summary>Explains the current ownership or recorder state restriction.</summary>
+        private static string Blocked(bool manual) =>
+            manual ? "Unavailable in this recorder state." : "Take Manual Control to interrupt automation.";
+
+        /// <summary>Shows export acceptance or the settled result without rebuilding the review or reading history.</summary>
+        internal static void Publication(Surface s, CapturePanel model, CaptureSession session)
+        {
+            var state = model.ExportPending ? CaptureState.Writing : session.State;
+            bool review = state == CaptureState.Frozen;
+            bool manual = !session.External;
+            bool saved = review && session.Frozen?.PublishedPath != null;
+            string blocked = Blocked(manual);
+            s.Label("Status", state + (session.CaptureId == null ? "" : manual ? " · Manual" : " · External" +
+                (session.ControllerName == null ? "" : " · " + session.ControllerName)));
+            s.Enable(ViewCommand.Export, manual && review && !saved && session.DescriptionError == null,
+                session.DescriptionError ?? (saved ? "Already saved." : blocked));
+            s.Enable(ViewCommand.Finish, manual && review && saved, manual && review ? "Export before finishing." : blocked);
+            s.Enable(ViewCommand.Discard, manual && review, blocked);
+            s.Label("Message", state == CaptureState.Closing ? "Cleanup is incomplete. Select Retry to finish releasing resources." :
+                !manual ? "External Control owns this capture. Inspection remains available." :
+                session.DescriptionError != null ? session.DescriptionError :
+                model.Message.Length > 0 ? model.Message :
+                review ? saved ? "Saved. Finish releases this capture." : "Export before Finish, or discard the unsaved capture." :
+                "Freeze records a tail. Stop now opens review immediately.");
+        }
+
         /// <summary>Paints current ownership, control availability, publication status, and selected frame details.</summary>
         internal static void Panel(Surface s, CapturePanel model, CaptureSession session)
         {
@@ -35,11 +61,8 @@ namespace Sounding
             var selected = frames != null && scope.SelectedFrame is long number
                 ? CaptureViews.Find(frames, number) : (FrameRecord?)null;
             bool manual = !session.External;
-            bool saved = frozen?.PublishedPath != null;
             bool confirming = model.Confirmation != ViewCommand.None;
-            string blocked = manual ? "Unavailable in this recorder state." : "Take Manual Control to interrupt automation.";
-            s.Label("Status", state + (session.CaptureId == null ? "" : manual ? " · Manual" : " · External" +
-                (session.ControllerName == null ? "" : " · " + session.ControllerName)));
+            string blocked = Blocked(manual);
             var mode = state == CaptureState.Idle ? session.ManualMode : session.Mode;
             s.Caption(ViewCommand.Mode, mode == RecordingMode.Continuous ? "Continuous" : "Freeze on hitch");
             s.Enable(ViewCommand.Mode, state == CaptureState.Idle, "Choose the recording mode before arming.");
@@ -132,10 +155,7 @@ namespace Sounding
             s.Enable(ViewCommand.Freeze, manual && state == CaptureState.Armed, blocked);
             s.Enable(ViewCommand.Stop, manual && session.IsSampling, blocked);
             s.Enable(ViewCommand.Cancel, manual && session.IsSampling, blocked);
-            s.Enable(ViewCommand.Export, manual && review && !saved && session.DescriptionError == null,
-                session.DescriptionError ?? (saved ? "Already saved." : blocked));
-            s.Enable(ViewCommand.Finish, manual && review && saved, manual && review ? "Export before finishing." : blocked);
-            s.Enable(ViewCommand.Discard, manual && review, blocked);
+            Publication(s, model, session);
             s.Enable(ViewCommand.Takeover, !manual, "No external owner.");
             s.ConfirmationId = model.ConfirmationId;
             s.Element<Grid>("Controls").IsEnabled = !confirming;
@@ -167,12 +187,6 @@ namespace Sounding
             s.Enable(ViewCommand.Next, scope.CanNext, selected.HasValue ? "Last retained frame in scope." : unavailable);
             s.Enable(ViewCommand.Worst, selected.HasValue, unavailable);
             s.Enable(ViewCommand.Latest, selected.HasValue, unavailable);
-            s.Label("Message", closing ? "Cleanup is incomplete. Select Retry to finish releasing resources." :
-                !manual ? "External Control owns this capture. Inspection remains available." :
-                session.DescriptionError != null ? session.DescriptionError :
-                model.Message.Length > 0 ? model.Message :
-                review ? saved ? "Saved. Finish releases this capture." : "Export before Finish, or discard the unsaved capture." :
-                "Freeze records a tail. Stop now opens review immediately.");
             if (model.PhasesTab || notes) return;
             var pace = views.LastSecond;
             long hz = session.Clock.Frequency;
@@ -325,6 +339,12 @@ namespace Sounding
             s.Label("PhaseDetail", ReviewText.Details(review));
             s.Label("Measurements", ReviewText.Measurements(review, model.Budget));
             s.Label("PhaseMemory", ReviewText.Memory(review));
+            Bookmark(s, review);
+        }
+
+        /// <summary>Shows the cached selection and replaces the targets of all three bookmark buttons together.</summary>
+        internal static void Bookmark(Surface s, PhaseReview review)
+        {
             s.Label("BookmarkDetail", ReviewText.Bookmark(review));
             s.ReviewTargets[(int)ViewCommand.EarlierBookmark] = review.Before;
             s.ReviewTargets[(int)ViewCommand.LaterBookmark] = review.After;
