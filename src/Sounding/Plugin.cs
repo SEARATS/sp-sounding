@@ -42,6 +42,7 @@ namespace Sounding
         private NativeWindows? windows;
         private ViewCommand pending;
         private Guid pendingTarget;
+        private object? pendingSource;
         private bool uiFailed;
         private Guid sessionId;
         private Guid reportedBroadCapture;
@@ -382,6 +383,7 @@ namespace Sounding
             if (pending != ViewCommand.None) return;
             pending = action;
             pendingTarget = target;
+            pendingSource = windows?.Source(action);
             pendingEnd = action == ViewCommand.EndPhase ? windows?.PaintedPhase :
                 action >= ViewCommand.Branch1 && action <= ViewCommand.JumpBookmark ? windows?.ReviewTarget(action) : null;
         }
@@ -395,6 +397,7 @@ namespace Sounding
                 var captures = session.Captures;
                 if (panel?.Visible != true && (!captures.IsSampling || panel?.Views.ShowIndicator(captures) == false))
                 {
+                    panel?.Hidden();
                     if (windows != null) ReleaseWindows();
                     return;
                 }
@@ -438,8 +441,11 @@ namespace Sounding
         {
             if (session == null || readKeel == null) return;
             var action = pending;
+            var source = pendingSource;
             pending = ViewCommand.None;
-            bool pressed = ReadShortcut(out var command);
+            pendingSource = null;
+            bool shortcut = ReadShortcut(out var command);
+            bool pressed = shortcut;
             bool armPressed = pressed && command == ViewCommand.Arm;
             if (pressed) action = command == ViewCommand.Panel ? ViewCommand.Panel : ViewCommand.None;
             else if (action != ViewCommand.None) pressed = Application.isFocused;
@@ -472,6 +478,9 @@ namespace Sounding
                     try
                     {
                         panel ??= new CapturePanel();
+                        if (!shortcut && (windows?.Accepts(source, action, panel, captures) != true ||
+                            (action == ViewCommand.EndPhase || action >= ViewCommand.Branch1 &&
+                            action <= ViewCommand.JumpBookmark) && pendingEnd == null)) return;
                         if (action == ViewCommand.Panel && uiFailed)
                         {
                             uiFailed = false;

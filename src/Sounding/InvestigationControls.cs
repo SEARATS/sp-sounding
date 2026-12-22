@@ -67,8 +67,14 @@ namespace Sounding
         /// <summary>Routes a current, editable field to prepared phase text or the recorder description.</summary>
         internal void Edit(CaptureSession session, Guid target, string field, string value)
         {
-            if (target != Identity(session) || !session.MayDescribe || Confirmation != ViewCommand.None) return;
+            if (target != Identity(session) || !session.MayDescribe || Confirmation != ViewCommand.None ||
+                DisplayState(session) == CaptureState.Writing) return;
             SyncDescriptions(session);
+            if (field == "PhaseLabel" || field == "PhaseCategory" || field == "PhaseNote" || field == "ClosingNote")
+            {
+                if (session.State != CaptureState.Idle && !session.IsSampling) return;
+                pendingFeedback |= PanelFeedback.Phase;
+            }
             switch (field)
             {
                 case "SessionName" when !session.NameLocked: SessionText = value; break;
@@ -81,6 +87,7 @@ namespace Sounding
                 default: return;
             }
             session.Describe(target, SessionText, CaptureText, Scenario);
+            pendingFeedback |= PanelFeedback.Description;
         }
 
         /// <summary>Uses prepared text for a manual shortcut when no confirmation owns input.</summary>
@@ -98,6 +105,7 @@ namespace Sounding
             bool end = command == ViewCommand.EndPhase;
             bool begin = command == ViewCommand.BeginPhase;
             if (!begin && !end && command != ViewCommand.Mark) return;
+            pendingFeedback |= PanelFeedback.Phase;
             string note = end ? ClosingNote : PhaseNote;
             if ((!end && (!RecordingText.Valid(PhaseLabel, 96, keyboard || !begin) ||
                 !RecordingText.Valid(PhaseCategory, 32, true))) || !RecordingText.Valid(note, 256, true))

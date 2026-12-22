@@ -21,6 +21,7 @@ internal static class PanelFixture
         CheckMarkup();
         CheckPlacement();
         WindowHostsFixture.Run();
+        FeedbackFixture.Run();
         WindowTransfer transfer = default;
         Check(transfer.Wait(true, false) && !transfer.Wait(true, false),
             "A missing destination must recover after one refresh.");
@@ -62,7 +63,8 @@ internal static class PanelFixture
                 Check(controls.Name.LocalName == "Grid" && rows.SequenceEqual(new[] { "Auto", "*", "Auto" }) &&
                     details.Name.LocalName == "ScrollViewer" && (string?)details.Attribute("Grid.Row") == "1" &&
                     footer.Descendants().Any(e => (string?)e.Attribute(name) == "Export") &&
-                    footer.Descendants().Any(e => (string?)e.Attribute(name) == "Budget"),
+                    new[] { "Budget", "Place", "Reset" }.All(key =>
+                        footer.Descendants().Any(e => (string?)e.Attribute(name) == key)),
                     "Pop-Out needs a scrolling review between the header and the visible footer.");
                 Check(document.Descendants().Any(e => e.Name.LocalName == "ControlTemplate" &&
                     (string?)e.Attribute("TargetType") == "TextBox" &&
@@ -146,6 +148,9 @@ internal static class PanelFixture
         float bottom = (top + title + ViewPlacement.PanelHeight(scaled, top)) * 1.1f;
         Check(Math.Abs(bottom - 1079.1f) < 0.01f && bottom - 15 * 1.1f < 1080,
             "The 110% panel or its bottom row is clipped.");
+        Check(bottom - 15 * 1.1f > 1080 - 32 * 1.1f,
+            "The screen-only fit no longer reproduces the obscured hit boxes.");
+        CheckMissionFooter(panel);
         panel.Save(left, top);
         var native = panel.Resolve(1920, scaled, width, ViewPlacement.PanelHeight(scaled) + title);
         Check(native.X == left && native.Y == scaled - 856 && panel.Resolve(1920, 1080, width, 856) == (left, top),
@@ -153,6 +158,38 @@ internal static class PanelFixture
         Check(ViewPlacement.Fit(480, 300, 800, 720, width, 516) == (222, 204) &&
             ViewPlacement.Fit(-80, -1, 500, 480, width, 516) == (0, 0), "Lost an edge on a smaller display.");
         Console.WriteLine($"  Managed 110% panel bottom {bottom:F1} px, footer bottom {bottom - 15 * 1.1f:F1} px.");
+    }
+
+    /// <summary>Replays the full-width mission row, its disappearance, and a lower drag at multiple scales.</summary>
+    private static void CheckMissionFooter(ViewPlacement panel)
+    {
+        const float width = 578, title = ViewPlacement.TitleHeight;
+        panel.Save(492, 143);
+        foreach (var (pixels, scale) in new[] { (1080, 1f), (1080, 1.1f), (900, 1.1f * 900 / 1080), (1080, 1.1f) })
+        {
+            float h = pixels / scale, w = h * 16 / 9;
+            foreach (float inset in new[] { 32f, 48f, 0f, 32f })
+            {
+                float edge = ViewPlacement.PanelBottom(h, 492, width, 0, w, h - inset, h);
+                Check(inset == 0 ? edge == h : edge < h - inset, "Stale HUD boundary at a fixed viewport.");
+                foreach (float y in new[] { 143f, 320f, h - 20 })
+                {
+                    float body = ViewPlacement.PanelHeight(edge, y);
+                    var fit = ViewPlacement.Fit(492, y, w, edge, width, body + title);
+                    float bottom = (fit.Y + body + title) * scale;
+                    float hitBottom = bottom - 15 * scale;
+                    Check(fit.X == 492 && (y + 516 > edge || fit.Y == y) && body >= 490 &&
+                        bottom <= pixels - inset * scale + .01f && hitBottom < pixels - inset * scale,
+                        "Footer hit boxes reach the mission row or a fitting title moved.");
+                    if (y == 143 && inset == 32)
+                        Console.WriteLine($"  Mission {pixels} at scale {scale:F3}, panel {bottom:F1}, row {hitBottom:F1}, HUD {(h - inset) * scale:F1} px.");
+                }
+            }
+        }
+        Check(ViewPlacement.PanelBottom(600, 200, width, 0, 200, 568, 600) == 600 &&
+            ViewPlacement.PanelBottom(600, 200, width, 778, 800, 568, 600) == 600 &&
+            ViewPlacement.PanelBottom(600, 200, width, 0, 800, 568, 600) < 568 &&
+            panel.Resolve(1920, 1080, width, 856) == (492, 143), "Nonoverlapping HUD or saved origin changed.");
     }
 
     /// <summary>Verifies anchors, viewport clamping, preference migration, and bounded transfer waiting.</summary>
@@ -294,9 +331,25 @@ internal static class PanelFixture
         Application.Focused = true;
         tick();
         Check(NativeWindows.Last == windows, "A queued background click closed the panel or replayed on focus.");
+        keyboard.HeldKey = Key.M;
         windows.Click(ViewCommand.Panel, Guid.Empty);
+        keyboard.ShortcutHeld = true;
         tick();
-        Check(NativeWindows.Last == null, "Hidden idle host retained.");
+        Check(NativeWindows.Last == windows, "A queued click overrode a simultaneous shortcut.");
+        keyboard.ShortcutHeld = false;
+        tick();
+        keyboard.HeldKey = Key.F1 + 8;
+        windows.Editing = true;
+        keyboard.ShortcutHeld = true;
+        tick();
+        Check(NativeWindows.Last == windows, "A shortcut bypassed an editor.");
+        windows.Editing = false;
+        keyboard.ShortcutHeld = false;
+        tick();
+        windows.Click(ViewCommand.Panel, Guid.Empty);
+        windows.Click(ViewCommand.Budget, Guid.Empty);
+        tick();
+        Check(NativeWindows.Last == null, "The second click displaced Hide or the hidden idle host was retained.");
         Message("OnDisable")();
         domain.KeelType = previous;
         keyboard.HeldKey = Key.F1 + 7;

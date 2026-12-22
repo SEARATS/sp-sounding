@@ -66,6 +66,13 @@ namespace Sounding
             return Fit(left, y.Value, hostWidth, hostHeight, width, height);
         }
 
+        /// <summary>Reserves the overlapping mission strip and two host units for edge rounding.</summary>
+        internal static float PanelBottom(float height, float left, float width,
+            float stripLeft, float stripRight, float stripTop, float stripBottom) =>
+            stripRight > left && stripLeft < left + width && stripRight > stripLeft &&
+            stripBottom > stripTop && stripTop > 0 && stripTop < height
+                ? Math.Max(0, stripTop - 2) : height;
+
         /// <summary>Fits the scrolling body below a restored title while retaining room for the fixed controls.</summary>
         internal static float PanelHeight(float hostHeight, float top = 0)
         {

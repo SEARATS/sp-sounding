@@ -9,20 +9,36 @@ using System.Reflection;
 
 namespace Sounding
 {
-    internal sealed class NativeWindows(BepInEx.Configuration.ConfigFile config, Action<ViewCommand, Guid> queue) : IDisposable
+    internal sealed partial class NativeWindows(BepInEx.Configuration.ConfigFile config, Action<ViewCommand, Guid> queue) : IDisposable
     {
         internal static NativeWindows? Last;
         internal Action<ViewCommand, Guid> Click => queue;
         internal bool Editing { get; set; }
-        internal string? PaintedPhase => null;
-        /// <summary>Supplies no review selection in the startup host.</summary>
-        internal string? ReviewTarget(ViewCommand action) => null;
-        /// <summary>Leaves the model unchanged because this host has no text editors.</summary>
-        internal void ReadEdits(CapturePanel model, CaptureSession session) { }
-        /// <summary>Receives command feedback without creating or refreshing a host.</summary>
-        internal void ShowFeedback(CapturePanel model, CaptureSession session) { }
-        /// <summary>Records the latest host to receive a paint request.</summary>
-        internal void Paint(CapturePanel model, CaptureSession session, CaptureView due) { _ = config; Last = this; }
+        internal Surface? panel, overlay, indicator;
+        /// <summary>Returns the fixture surface at the current attachment.</summary>
+        private static Surface? Current(Surface? view) => view;
+
+        /// <summary>Runs the real control renderers over simulated attachments.</summary>
+        internal void Paint(CapturePanel model, CaptureSession session, CaptureView due)
+        {
+            _ = config;
+            Last = this;
+            Bind(ref panel, CaptureView.Panel);
+            Bind(ref overlay, CaptureView.Overlay);
+            Bind(ref indicator, CaptureView.Indicator);
+            if (panel != null)
+            {
+                panel.Present(model, session, true);
+                ViewContent.Windows(panel, indicator != null, overlay != null);
+            }
+            if (overlay != null) ViewContent.Overlay(overlay, model);
+
+            void Bind(ref Surface? view, CaptureView kind)
+            {
+                if ((due & kind) == 0) view = null;
+                else (view ??= new Surface()).Target = CapturePanel.Identity(session);
+            }
+        }
         /// <summary>Leaves placement unchanged in the windowless host.</summary>
         internal void Reset() { }
         /// <summary>Simulates shutdown without native view resources.</summary>

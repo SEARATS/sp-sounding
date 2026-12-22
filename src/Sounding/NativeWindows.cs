@@ -23,7 +23,7 @@ namespace Sounding
 {
     // Only the three owned entries are ever added or removed. A scene can replace the host
     // without replacing the session or the review selection.
-    internal sealed class NativeWindows : IDisposable
+    internal sealed partial class NativeWindows : IDisposable
     {
         private readonly ViewPlacement panelPlacement, overlayPlacement, indicatorPlacement;
         private readonly Action<ViewCommand, Guid> queue;
@@ -66,23 +66,6 @@ namespace Sounding
         }
 
         internal bool Editing => Current(panel)?.Editing == true;
-        internal string? PaintedPhase => Current(panel)?.PaintedPhase;
-        /// <summary>Returns the phase or bookmark ID painted for the requested control.</summary>
-        internal string? ReviewTarget(ViewCommand action) => Current(panel)?.ReviewTargets[(int)action];
-        /// <summary>Collects pending field changes from the current panel even between paints.</summary>
-        internal void ReadEdits(CapturePanel model, CaptureSession session) =>
-            Current(panel)?.ReadEdits(model, session);
-
-        /// <summary>Updates only the affected controls on the live panel for the same recording.</summary>
-        internal void ShowFeedback(CapturePanel model, CaptureSession session)
-        {
-            var surface = Current(panel);
-            if (surface == null || surface.Detached || surface.Target != model.Target) return;
-            if ((model.Feedback & PanelFeedback.Bookmark) != 0 && model.PhasesTab && model.Reviewing)
-                ViewContent.Bookmark(surface, model.Review);
-            if ((model.Feedback & PanelFeedback.Export) != 0)
-                ViewContent.Publication(surface, model, session);
-        }
 
         /// <summary>Reconciles the requested views with the current game or menu host.</summary>
         /// <param name="model">Persistent panel state shared by the original and replacement visuals.</param>
@@ -137,8 +120,8 @@ namespace Sounding
             if (overlay?.Detached == false) ViewContent.Overlay(overlay, model);
             if (panel?.Detached == false)
             {
-                panel.SetFields(model);
-                ViewContent.Panel(panel, model, session);
+                panel.Present(model, session, true);
+                ViewContent.Windows(panel, indicator?.Attached == true, overlay?.Attached == true);
             }
 
             bool IsAway(Surface? entry) => host != null && entry != null &&
@@ -240,7 +223,7 @@ namespace Sounding
         }
     }
 
-    internal sealed class Surface : IDisposable
+    internal sealed partial class Surface : IDisposable
     {
         internal readonly Window Window;
         internal object Item { get; private set; }
@@ -254,17 +237,6 @@ namespace Sounding
         private readonly Button?[] buttons = new Button?[(int)ViewCommand.Discard + 1];
         private readonly Dictionary<string, object> named = new Dictionary<string, object>();
         private readonly TextBox[]? fields;
-        private bool painting;
-        private int changed;
-        private string[]? edits;
-        internal string? PaintedPhase { get; set; }
-        private string? paintedNote;
-        private static readonly string[] NoteKeys = { "label", "category", "note", "closing", "investigation" };
-        private const int FirstNote = 7;
-        internal readonly string?[] ReviewTargets = new string?[(int)ViewCommand.Discard + 1];
-        private static readonly string[] FieldNames =
-            { "SessionName", "CaptureName", "Scenario", "PhaseLabel", "PhaseCategory", "PhaseNote", "ClosingNote",
-              "EditLabel", "EditCategory", "EditNote", "EditClosing", "Investigation" };
         private readonly PlacementOwners owners;
         private bool visible, away, presented;
         internal bool Retired => queue == null;
@@ -447,57 +419,6 @@ namespace Sounding
             }
         }
 
-        /// <summary>Buffers user text by field and ignores changes raised by painting or a retired visual.</summary>
-        private void Edited(object sender, RoutedEventArgs args)
-        {
-            if (painting || Detached || queue == null || fields == null) return;
-            for (int i = 0; i < fields.Length; i++)
-            {
-                if (fields[i] != sender as TextBox) continue;
-                edits![i] = fields[i].Text;
-                changed |= 1 << i;
-                break;
-            }
-        }
-
-        // Changes are delivered independently of the shared 4 Hz paint clock.
-        /// <summary>Routes changed fields to the model with their original capture and annotation targets.</summary>
-        internal void ReadEdits(CapturePanel model, CaptureSession session)
-        {
-            if (changed == 0 || fields == null) return;
-            for (int i = 0; i < fields.Length; i++)
-            {
-                if ((changed & (1 << i)) == 0) continue;
-                if (i < FirstNote) model.Edit(session, Target, FieldNames[i], edits![i]);
-                else model.EditNote(session, Target, paintedNote, NoteKeys[i - FirstNote], edits![i]);
-            }
-            changed = 0;
-        }
-
-        /// <summary>Synchronizes displayed text under a guard that suppresses synthetic edit events.</summary>
-        internal void SetFields(CapturePanel model)
-        {
-            if (fields == null) return;
-            painting = true;
-            try
-            {
-                Set(0, model.SessionText);
-                Set(1, model.CaptureText);
-                Set(2, model.Scenario);
-                Set(3, model.PhaseLabel);
-                Set(4, model.PhaseCategory);
-                Set(5, model.PhaseNote);
-                Set(6, model.ClosingNote);
-                if ((changed >> FirstNote) == 0) paintedNote = model.NoteId;
-                for (int i = 0; i < NoteKeys.Length; i++) Set(i + FirstNote, model.NoteText(NoteKeys[i]));
-            }
-            finally { painting = false; }
-            void Set(int i, string value)
-            {
-                if (fields[i].Text != value) fields[i].Text = value;
-            }
-        }
-
         /// <summary>Updates a required named text block on this surface.</summary>
         internal void Label(string name, string text) => Element<TextBlock>(name).Text = text;
         /// <summary>Sets availability and shows a reason on disabled controls.</summary>
@@ -539,6 +460,7 @@ namespace Sounding
         private void Unloaded(object sender, RoutedEventArgs args)
         {
             UnhookDrag();
+            Binding = new object();
             Detached = true;
         }
 
@@ -594,15 +516,14 @@ namespace Sounding
         {
             visible = true;
             away = transferred;
-            bool interactive = kind == CaptureView.Panel || placing;
-            Window.IsHitTestVisible = interactive;
-            Window.Draggable = interactive;
+            Interaction(placing);
             if (away) return;
             homePosition = (Window.X, Window.Y);
             // The host is available before the new window has a visual parent.
             // Only resolve on layout changes so a refresh cannot undo an ongoing drag.
             float width = bounds.ActualWidth, height = bounds.ActualHeight, content = Window.ActualHeight;
             if (dragHeader != null) return;
+            float restoredTop = Managed ? Window.Y : 0;
             if (kind == CaptureView.Panel && Window.IsLoaded && Screen.width > 0 && Screen.height > 0)
             {
                 // The host can extend past the scaled game viewport. Convert its visible
@@ -610,11 +531,27 @@ namespace Sounding
                 var edge = Window.PointFromScreen(new Point(Screen.width, Screen.height));
                 width = Math.Min(width, position.X + edge.X);
                 height = Math.Min(height, position.Y + edge.Y);
+                // MainGameView's last DisplayAreaGrid row spans all six columns.
+                // Its background follows HUD visibility and the game's layout transform.
+                if (bounds is MainGameView mission &&
+                    mission.FindName("BackgroundRectangle") is Noesis.Rectangle { IsLoaded: true, IsVisible: true } bar &&
+                    bar.ActualWidth > 0 && bar.ActualHeight > 0)
+                {
+                    var start = Window.PointFromScreen(bar.PointToScreen(new Point(0, 0)));
+                    var end = Window.PointFromScreen(bar.PointToScreen(new Point(bar.ActualWidth, bar.ActualHeight)));
+                    var origin = Managed ? ViewPlacement.Fit(Window.X, Window.Y, width, height, Window.Width, 0) :
+                        placement.Resolve(width, height, Window.Width, 0);
+                    float bottom = ViewPlacement.PanelBottom(height, origin.X, Window.Width, position.X + start.X,
+                        position.X + end.X, position.Y + start.Y, position.Y + end.Y);
+                    if (!Managed && bottom < height) restoredTop = origin.Y;
+                    height = bottom;
+                }
             }
             if (width > 0 && height > 0 && (width != hostWidth || height != hostHeight || content != windowHeight))
             {
                 hostWidth = width;
-                SizePanel(height, Managed ? Window.Y : 0);
+                if (kind == CaptureView.Panel)
+                    SizePanel(height, restoredTop);
                 hostHeight = height;
                 windowHeight = content;
                 if (kind == CaptureView.Panel)
@@ -639,6 +576,15 @@ namespace Sounding
                 else (Window.X, Window.Y) = placement.Resolve(width, height, Window.Width, content);
                 Position();
             }
+        }
+
+        /// <summary>Updates hit testing and drag eligibility together without interrupting a current gesture.</summary>
+        internal void Interaction(bool placing)
+        {
+            if (dragHeader != null) return;
+            bool interactive = kind == CaptureView.Panel || placing;
+            Window.IsHitTestVisible = interactive;
+            Window.Draggable = interactive;
         }
 
         /// <summary>Mirrors a game window position change in its render transform.</summary>

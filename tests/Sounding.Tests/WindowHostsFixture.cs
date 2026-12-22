@@ -112,7 +112,7 @@ internal static class WindowHostsFixture
 namespace Sounding
 {
     // The host item and its Window getter are production code. Only the visual is simulated.
-    internal sealed class Surface
+    internal sealed partial class Surface
     {
         internal Window Window { get; } = new();
         internal bool Detached, Retired, Home;
@@ -158,7 +158,7 @@ namespace UnityEngine
 namespace Noesis
 {
     internal class DependencyObject { }
-    internal class FrameworkElement : DependencyObject
+    internal partial class FrameworkElement : DependencyObject
     {
         internal bool IsLoaded { get; set; } = true;
     }
@@ -184,7 +184,7 @@ namespace Noesis.Interactivity
 
 namespace SeapowerUI
 {
-    internal sealed class Window { }
+    internal sealed class Window : FrameworkElement { }
     internal sealed class MainGameView : FrameworkElement
     {
         internal List<WindowHost> Behaviors { get; } = [];
