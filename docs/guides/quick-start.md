@@ -5,7 +5,7 @@ Use the [Milestone 2 development build](../verification/milestone-2.md) to recor
 ## Open the overlay
 
 1. [Install the complete mod](user-guide.md#set-up-and-find-the-controls), enable Keel and Sounding in Sea Power’s Mod Manager, and restart the game. The development build requires Keel 0.9.0 or newer. Check the [startup diagnostics](../building.md#check-keel-startup-and-teardown) if Sounding is missing.
-2. Close Keel’s startup report. With the game focused, press **Ctrl+Shift+F9** to open Sounding. Choose **Show overlay**.
+2. Close Keel’s startup report. With the game focused, press **Ctrl+Shift+H** to open Sounding. Choose **Show overlay**.
 3. Choose **Move displays**, drag the overlay clear of the game controls, and select **Lock displays**. Clicks now pass through the compact displays. Use **Reset Sounding layout** to bring back a misplaced native view.
 4. In a mission, pick a recording mode **before** you arm. For a short hitch, keep the default and follow the next section. To mark an entire sequence of events, [switch to Continuous](#record-a-longer-session-in-the-m2-development-build).
 
@@ -14,7 +14,7 @@ Use the [Milestone 2 development build](../verification/milestone-2.md) to recor
 ## Mark the event and save it
 
 1. Choose **Arm** once. Look for the recording indicator and advancing frame numbers. Hide the panel to watch the game. Recording continues while the panel is hidden.
-2. Just before you reproduce the slowdown, press **Ctrl+Shift+M** to leave a bookmark. In the default mode, a frame of 50 ms or longer triggers a two-second tail. **Freeze** requests the same tail manually. For an immediate cutoff, use **Stop now** or **Ctrl+Shift+S**. Wait for **Frozen**.
+2. Just before you reproduce the slowdown, press **Ctrl+Shift+V** to leave a bookmark. In the default mode, a frame of 50 ms or longer triggers a two-second tail. **Freeze** requests the same tail manually. For an immediate cutoff, use **Stop now** or **Ctrl+Shift+Slash**. Wait for **Frozen**.
 3. Open the panel again. Choose **Slowest** and step through **Previous** and **Next**. Note the frame number, segment, marker, and timing. **Latest** returns to the newest retained frame.
 4. In the development build, [save and check the recording](#save-reopen-and-record-again). In M1, enter a short description without private details, choose **Export capture**, and wait for the saved path. Keep the entire folder and choose **Finish**. [Reopen the baseline recording offline](../building.md#reopen-a-capture-offline) to check the selected frame.
 
@@ -23,8 +23,8 @@ Use the [Milestone 2 development build](../verification/milestone-2.md) to recor
 ## Record a longer session in the M2 development build
 
 1. On **Capture**, click **Freeze on hitch** so the button reads **Continuous**. Enter a short **Capture name**, such as `Transit`. Choose **Arm** once and note the recording number. Hitches now leave markers while recording continues.
-2. Leave the text field and hide the panel. With the game focused, press **Ctrl+Shift+B** to begin a phase, **Ctrl+Shift+M** to mark an event, and **Ctrl+Shift+E** to end the phase. Release the keys between shortcuts.
-3. Press **Ctrl+Shift+S** and wait for **Frozen**. Reopen the panel, [select the completed phase](user-guide.md#review-a-phase) on **Phases**, and return to **Capture**. Check that the phase name appears above the recording names. In **Frame review**, choose **Slowest** to jump to the longest retained frame in that phase. Use [Notes](user-guide.md#annotate-a-recording) to describe the event.
+2. Leave the text field and hide the panel. With the game focused, press **Ctrl+Shift+Semicolon** to begin a phase, **Ctrl+Shift+V** to mark an event, and **Ctrl+Shift+Quote** to end the phase. Release the keys between shortcuts.
+3. Press **Ctrl+Shift+Slash** and wait for **Frozen**. Reopen the panel, [select the completed phase](user-guide.md#review-a-phase) on **Phases**, and return to **Capture**. Check that the phase name appears above the recording names. In **Frame review**, choose **Slowest** to jump to the longest retained frame in that phase. Use [Notes](user-guide.md#annotate-a-recording) to describe the event.
 
 For longer runs, set up [periodic checkpoints](user-guide.md#periodic-checkpoints) before launching the game. Each completed checkpoint holds a cumulative summary. Save the final recording to keep the available individual frames.
 

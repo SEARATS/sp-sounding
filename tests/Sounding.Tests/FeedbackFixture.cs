@@ -489,8 +489,11 @@ internal static class FeedbackFixture
         frozen.AnnotationWrite!.GetAwaiter().GetResult();
         frozen.Annotations.Set("", "note", "Newer");
         d.Tick();
-        Check(d.Session.Frozen == frozen && s.Text("Message").Contains("Unsaved") &&
-            s.Control(ViewCommand.SaveNotes).IsEnabled, "A later change was released or called saved.");
+        Check(d.Session.Frozen == frozen, "Save and Finish released a newer draft.");
+        Check(frozen.Annotations.Dirty && s.Control(ViewCommand.SaveNotes).IsEnabled,
+            "A newer draft was clean or unavailable to save.");
+        Check(s.Text("Message").Contains("Unsaved"),
+            $"Unexpected settlement for a newer draft. Message '{s.Text("Message")}', error {frozen.Annotations.NativeError:X8}.");
         d.Click(ViewCommand.Finish);
         d.Send(ViewCommand.Confirm);
         frozen.AnnotationWrite!.GetAwaiter().GetResult();

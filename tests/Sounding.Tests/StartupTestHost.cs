@@ -101,7 +101,9 @@ namespace UnityEngine
 
 namespace UnityEngine.InputSystem
 {
-    internal enum Key { F1 = 1, A = 20, B, D = 23, E, M = 32, S = 38 }
+    internal enum Key { None, F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12,
+        A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
+        Semicolon, Quote, Slash, Backslash, LeftAlt, LeftMeta, RightMeta }
     internal sealed class Keyboard
     {
         internal readonly record struct Keys(bool Ctrl, bool Shift, Key? First = null, Key? Second = null);
@@ -110,11 +112,12 @@ namespace UnityEngine.InputSystem
         public static Keyboard current { get; } = new();
         internal Keys Pressed;
         public Button ctrlKey => new(Pressed.Ctrl);
+        public Button altKey => this[Key.LeftAlt];
         public Button shiftKey => new(Pressed.Shift);
         public Button this[Key key] => new(key == Pressed.First || key == Pressed.Second);
 
         // Single-chord fixtures can still press and release all three keys together.
-        public Key HeldKey = Key.F1 + 7;
+        public Key HeldKey = Key.U;
         public bool ShortcutHeld
         {
             get => Pressed.Ctrl && Pressed.Shift && this[HeldKey].isPressed;

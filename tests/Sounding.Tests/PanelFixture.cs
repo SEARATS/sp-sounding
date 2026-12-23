@@ -29,8 +29,10 @@ internal static class PanelFixture
         Check(!transfer.Wait(false, false) && !transfer.Wait(true, true) && transfer.Wait(true, false),
             "Close or monitor loss waited for a transfer.");
         CheckInput();
+        CheckShortcutProfiles();
         ConfiguredShortcuts();
         foreach (var sample in Enum.GetValues<EndSample>()) CheckPhaseShortcut(sample);
+        CheckPhaseShortcut(EndSample.Capture, legacy: false);
         string root = Scratch();
         try
         {
@@ -246,11 +248,19 @@ internal static class PanelFixture
         ModifiersHeld, MissingCtrl, MissingShift, ShiftLast, ConflictingLetters
     }
 
-    /// <summary>Checks how sampled B, M, M, E, and M chords reach the phase record through LateUpdate.</summary>
-    private static void CheckPhaseShortcut(EndSample sample)
+    /// <summary>Replays the original Windows sequence with saved keys and checks its clean-profile equivalent.</summary>
+    private static void CheckPhaseShortcut(EndSample sample, bool legacy = true)
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var plugin = new Plugin(_ => null);
+        if (legacy)
+        {
+            plugin.Config.Bind("Controls", "BeginPhaseKey", "B", "");
+            plugin.Config.Bind("Controls", "EndPhaseKey", "E", "");
+            plugin.Config.Bind("Controls", "BookmarkKey", "M", "");
+        }
+        var mark = legacy ? Key.M : Key.V;
+        var end = legacy ? Key.E : Key.Quote;
         Action Bind(string name) => typeof(Plugin).GetMethod(name, flags)!.CreateDelegate<Action>(plugin);
         var tick = Bind("LateUpdate");
         var keyboard = Keyboard.current;
@@ -279,16 +289,16 @@ internal static class PanelFixture
             tick();
             var session = ((StartupSession)typeof(Plugin).GetField("session", flags)!.GetValue(plugin)!).Captures;
             session.StartCapture(RecordingMode.Continuous);
-            Press(Key.F1 + 8);
+            Press(Key.H);
             var windows = NativeWindows.Last!;
             var id = session.CaptureId!.Value;
             var history = session.History!;
-            Press(Key.B);
-            Press(Key.M);
+            Press(legacy ? Key.B : Key.Semicolon);
+            Press(mark);
             if (sample == EndSample.Phases) Click(ViewCommand.PhasesTab, id);
             Check(windows.panel?.Target == id && windows.PaintedPhase == (sample == EndSample.Phases ? "P0001" : null),
                 $"Unexpected panel binding before End for {sample}.");
-            Press(Key.M, sampleRelease: sample is not (EndSample.NoSampledRelease or EndSample.ModifiersHeld));
+            Press(mark, sampleRelease: sample is not (EndSample.NoSampledRelease or EndSample.ModifiersHeld));
             Check(history.Phases.Active?.Start.Id == "P0001" && history.Bookmarks.Count == 3 &&
                 history.Bookmarks.Newest.Reference == "M0003", $"Lost a command before End for {sample}.");
             if (sample == EndSample.Prompt)
@@ -310,10 +320,10 @@ internal static class PanelFixture
             reportOpen = sample == EndSample.Report;
             keyboard.Pressed = sample switch
             {
-                EndSample.MissingCtrl => new(false, true, Key.E),
-                EndSample.MissingShift or EndSample.ShiftLast => new(true, false, Key.E),
-                EndSample.ConflictingLetters => new(true, true, Key.M, Key.E),
-                _ => new(true, true, Key.E)
+                EndSample.MissingCtrl => new(false, true, end),
+                EndSample.MissingShift or EndSample.ShiftLast => new(true, false, end),
+                EndSample.ConflictingLetters => new(true, true, mark, end),
+                _ => new(true, true, end)
             };
             // A chord pressed and released between updates has no down sample.
             if (sample != EndSample.BetweenUpdates) tick();
@@ -323,7 +333,7 @@ internal static class PanelFixture
             if (sample is EndSample.ShiftLast or EndSample.ConflictingLetters)
             {
                 Check(gateReads == before, $"Incomplete or conflicting shortcut reached Keel for {sample}.");
-                keyboard.Pressed = new(true, true, Key.E);
+                keyboard.Pressed = new(true, true, end);
             }
             if (sample != EndSample.BetweenUpdates) tick();
             keyboard.Pressed = default;
@@ -340,7 +350,7 @@ internal static class PanelFixture
                 phase.End?.Reference == (accepted ? "M0004" : null) && history.Bookmarks.Count == (accepted ? 4 : 3) &&
                 windows.panel!.Text("Message") == (accepted ? "Ended P0001." : "Bookmark added."),
                 $"Unexpected phase boundary after {sample}.");
-            Press(Key.M);
+            Press(mark);
             Click(ViewCommand.Stop, id);
             Check(session.Frozen?.LastSegment.CaptureId == id && history.Phases.Count == 1 &&
                 phase.State == (accepted ? PhaseState.Completed : PhaseState.Truncated) &&
@@ -359,6 +369,72 @@ internal static class PanelFixture
 
     private delegate bool ReadKey(out ViewCommand action);
 
+    /// <summary>Checks fresh, upgraded, disabled, and conflicting profiles without rewriting any saved key.</summary>
+    private static void CheckShortcutProfiles()
+    {
+        var names = new[] { "PanelFunctionKey", "ArmFunctionKey", "BookmarkKey", "BeginPhaseKey",
+            "EndPhaseKey", "StopKey", "DiscardKey" };
+        var commands = new[] { ViewCommand.Panel, ViewCommand.Arm, ViewCommand.Mark, ViewCommand.BeginPhase,
+            ViewCommand.EndPhase, ViewCommand.Stop, ViewCommand.Discard };
+        var defaults = new[] { Key.H, Key.U, Key.V, Key.Semicolon, Key.Quote, Key.Slash, Key.Backslash };
+        var old = new[] { Key.F9, Key.F8, Key.M, Key.B, Key.E, Key.S, Key.D };
+        var keyboard = Keyboard.current;
+        var previous = keyboard.Pressed;
+        try
+        {
+            CheckProfile(Array.Empty<string>(), defaults, 0);
+            CheckProfile(new[] { "9", "8", "m", "B", "e", "S", "D" }, old, 7);
+            CheckProfile(new[] { "12", "3", "None", "z", "Y", "", "F6" },
+                new[] { Key.F12, Key.F3, Key.None, Key.Z, Key.Y, Key.None, Key.F6 }, 5);
+            var config = new BepInEx.Configuration.ConfigFile();
+            config.Bind("Controls", "DiscardKey", "h", "");
+            var warnings = new List<string>();
+            var conflict = new ShortcutBindings(config, warnings.Add);
+            keyboard.Pressed = new(true, true, Key.H);
+            conflict.Read(keyboard, out bool blocked);
+            Check(blocked && warnings.Count == 1 && conflict.Hint(ViewCommand.Panel) == "Key conflict",
+                "A duplicate binding could discard or toggle.");
+            foreach (var invalid in new[] { "1", "0", "None", "", "Ctrl+B", "é", "F13", "LeftAlt", "A,B" })
+                Check(ShortcutBindings.Parse(invalid) == Key.None, $"Accepted {invalid}.");
+            Console.WriteLine("  Seven fresh shortcuts, saved numeric keys, overrides, warnings, and conflicts.");
+        }
+        finally { keyboard.Pressed = previous; }
+
+        void CheckProfile(string[] saved, Key[] expected, int warnings)
+        {
+            var config = new BepInEx.Configuration.ConfigFile();
+            for (int i = 0; i < saved.Length; i++) config.Bind("Controls", names[i], saved[i], "");
+            var messages = new List<string>();
+            var keys = new ShortcutBindings(config, messages.Add);
+            Check(messages.Count == warnings, "Unexpected overlap warnings.");
+            for (int i = 0; i < commands.Length; i++)
+            {
+                var key = expected[i];
+                var action = commands[i];
+                Check(keys.Hint(action) == (key == Key.None ? "Shortcut off" : "Ctrl+Shift+" + key),
+                    $"Mismatched hint for {action}.");
+                if (i < saved.Length)
+                    Check(config.Bind("Controls", names[i], "", "").Value == saved[i], "Changed a saved binding.");
+                keyboard.Pressed = new(true, true, key);
+                Check(keys.Read(keyboard, out bool duplicate) == (key == Key.None ? ViewCommand.None : action) &&
+                    !duplicate, $"Unexpected assignment for {action}.");
+                if (key == Key.None) continue;
+                foreach (var extra in new[] { Key.LeftAlt, Key.LeftMeta, Key.RightMeta })
+                {
+                    keyboard.Pressed = new(true, true, key, extra);
+                    keys.Read(keyboard, out bool blocked);
+                    Check(blocked, "An extra modifier dispatched a shortcut.");
+                }
+            }
+            if (saved.Length != 0) return;
+            foreach (var key in old.Concat(new[] { Key.K, Key.P, Key.G }))
+            {
+                keyboard.Pressed = new(true, true, key);
+                Check(keys.Read(keyboard, out _) == ViewCommand.None, "A game or mod chord reached Sounding.");
+            }
+        }
+    }
+
     /// <summary>Exercises configured, disabled, and conflicting phase keys through plugin input.</summary>
     private static void ConfiguredShortcuts()
     {
@@ -374,7 +450,7 @@ internal static class PanelFixture
         }
         finally
         {
-            keyboard.HeldKey = Key.F1 + 7;
+            keyboard.HeldKey = Key.U;
             keyboard.ShortcutHeld = false;
             domain.KeelType = previous;
         }
@@ -400,7 +476,7 @@ internal static class PanelFixture
                     return (command == ViewCommand.None ? !pressed : pressed && actual == command) && !read(out _);
                 }
                 Check(Press(Key.B, ViewCommand.None) && Press(Key.E, ViewCommand.None) &&
-                    Press(key, expected) && Press(Key.M, ViewCommand.Mark), "Rebound, disabled, or duplicated keys leaked.");
+                    Press(key, expected) && Press(Key.V, ViewCommand.Mark), "Rebound, disabled, or duplicated keys leaked.");
             }
             finally
             {
@@ -421,7 +497,7 @@ internal static class PanelFixture
         var domain = Sounding.AppDomain.CurrentDomain;
         var previous = domain.KeelType;
         domain.KeelType = typeof(PanelFixture);
-        keyboard.HeldKey = Key.F1 + 8;
+        keyboard.HeldKey = Key.H;
         Message("OnEnable")();
         void Press()
         {
@@ -455,14 +531,14 @@ internal static class PanelFixture
         Application.Focused = true;
         tick();
         Check(NativeWindows.Last == windows, "A queued background click closed the panel or replayed on focus.");
-        keyboard.HeldKey = Key.M;
+        keyboard.HeldKey = Key.V;
         windows.Click(ViewCommand.Panel, Guid.Empty);
         keyboard.ShortcutHeld = true;
         tick();
         Check(NativeWindows.Last == windows, "A queued click overrode a simultaneous shortcut.");
         keyboard.ShortcutHeld = false;
         tick();
-        keyboard.HeldKey = Key.F1 + 8;
+        keyboard.HeldKey = Key.H;
         windows.Editing = true;
         keyboard.ShortcutHeld = true;
         tick();
@@ -476,7 +552,7 @@ internal static class PanelFixture
         Check(NativeWindows.Last == null, "The second click displaced Hide or the hidden idle host was retained.");
         Message("OnDisable")();
         domain.KeelType = previous;
-        keyboard.HeldKey = Key.F1 + 7;
+        keyboard.HeldKey = Key.U;
     }
 
     /// <summary>Replays panel controls, selection, and export while checking recording and view identity.</summary>

@@ -24,14 +24,6 @@ namespace Sounding
             held = down;
             return pressed;
         }
-
-        /// <summary>Normalizes a single phase key and excludes the fixed Mark, Stop, and Discard letters.</summary>
-        internal static char? Binding(string value)
-        {
-            if (value.Length != 1) return null;
-            char key = char.ToUpperInvariant(value[0]);
-            return key >= 'A' && key <= 'Z' && key != 'M' && key != 'S' && key != 'D' ? key : (char?)null;
-        }
     }
 
     internal sealed partial class CapturePanel
