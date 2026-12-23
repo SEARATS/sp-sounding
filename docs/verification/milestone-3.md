@@ -556,3 +556,32 @@ The 0.3.14.3 110% log names a 2400 × 2400 staging texture and a 4096 × 4096 Re
 **Limits of the archives.** Both [final recordings](#offline-review-of-the-end-shortcut) retained all bookmarks. Their only frame discontinuity preceded frame 1. Both 480-update focus series ended before Begin. The later snapshots cannot establish focus, modifier state, or gate reads at E. Ten different simulated paths yielded the Windows marker sequence. The separate Proton success used a different tab and delay.
 
 **Host and guest observations.** Host event 2004 recorded 232.21 MiB of free commit 257.23 seconds before the Windows M and E batch and 252.27 MiB 82.50 seconds after it. Neither sample measures the key edge. The guest's process samples around frame 2,818 were 1,154.43 ms apart. Private bytes rose by 52.67 MiB, and the graphics memory counter was unavailable. These observations do not establish paging, a graphics memory limit, or the cause of the hitch, texture failures, or missed End.
+
+### Focused Windows observations on 0.3.14.3
+
+[#118](https://github.com/SEARATS/sp-sounding/issues/118) · [Draft PR #210](https://github.com/SEARATS/sp-sounding/pull/210) · **Blocked.** The unchanged six-file [7ca046b package](https://github.com/SEARATS/sp-sounding/commit/7ca046b17d89a6bada1a8b8c0e2d69c317166017) ran with both mods on Windows at 1920 × 1080 in Intro 01. Sounding.dll SHA-256 `86589a98a31198062f1c8b095547969ac555fcbf2e7aa9ebdc7130b24fa4d45c`. External diagnostics accompanied the [ea1b944 checkout](https://github.com/SEARATS/sp-sounding/commit/ea1b9442f12bb54f58d554a42a8957e74e1d2548). An earlier launch stopped at the briefing before entering the playable mission. Exclude it from the following two mission runs.
+
+**End completed, and game commands also ran.** On the 110% Capture tab in Continuous mode, the driver sent Ctrl+Shift with B and M, then M and E, then M followed by a click on Stop now. It requested 150 ms holds and 620 ms pauses within batches. Batch starts were 8.84 and 8.77 seconds apart here, versus 4.13 and 3.82 seconds [previously](#offline-review-of-the-end-shortcut). Each letter was down for ten polls. On Unity frame 22,966 the device reported left Ctrl, left Shift, and E. The latch accepted End with focus, no editing, and no competing Sounding chord. Keel returned Ready. The panel had no prompt, owned the capture, and targeted P0001.
+
+| Input | Recorder frame | Applied marker | Game method entered before the Sounding poll in the same Unity frame |
+|---|---:|---|---|
+| B | 2,309 | M0001 began P0001 | None of the four observed |
+| M | 2,358 | M0002 | `ToggleFormationManagerWindow` |
+| M | 2,838 | M0003 | `ToggleFormationManagerWindow` |
+| E | 2,887 | M0004 completed P0001 | `ToggleEmcon` |
+| M | 3,364 | M0005 | `ToggleFormationManagerWindow` |
+
+Formation Manager appeared. Method entry alone cannot establish the resulting sensor state. The [shortcut conflict check](../design/controls.md) remains open. The [original filename](../../src/Sounding.Client/RecordingPart.cs#L149-L152) was required for strict validation. A renamed copy failed with identical bytes. The closed ZIP matched the five manual marker IDs, ticks, frames, and capture ID. Strict validation passed, and original review reopened P0001 as Completed with 578 of 578 frames. ZIP SHA-256 `f97bfdc8ab4b356930e7b2a93c430ad08889ed78fabddcff656ef721b363f7fd`. This instrumented success leaves the earlier Windows truncation unexplained. Keep the different Proton sequence separate.
+
+**Shared refresh clock.** The diagnostic read the stored [lastRefresh](../../src/Sounding/CaptureViews.cs#L40-L55) after each accepted update at 10 MHz. It matched full paints separately from targeted feedback. An offline controlled clock produced a 249.9909 ms synthetic entry gap with exactly 250 ms between stored ticks. The model rejected actual 249.9909 and 249.9999 ms gaps. Keep the quarter-second gate and the original Proton entry assertion failure. Windows cannot supply the missing historical ticks.
+
+| Scale | Full updates and matching paints | Shortest stored gap | Shortest span of five | D3D11 creation failures with 8007000e | World View in the mission |
+|---|---:|---:|---:|---:|---|
+| 100% | 53 | 250.0198 ms | 1,016.9674 ms | 12 | Ship and water visible |
+| 110% | 271 | 250.0123 ms | 1,001.2119 ms | 16 | Blank below the scale through export |
+
+The 110% trace recorded seven targeted updates separately. An overlapping 480-update sample with three visible views had 30 intervals of 250.0311–267.4516 ms. These functional samples are independent of the matched timing series and provide no presentation measurement.
+
+**Layout.** Budget, Move, and Reset received hover with no HUD hover at either scale. Footer clearance before dragging was 152.0 and 19.6 px respectively. No Reset activation. The 110% panel retained its origin at (541.2, 157.3) px. The overlay appeared at (1441.0, 367.4) px versus (1346.4, 314.6) previously. This run moved the panel and applied the six saved coordinates between launches. It omitted the earlier overlay drag, so the placement histories differ.
+
+**Rendering remains blocked.** Both maps showed terrain. Across ten 110% captures the same 228 × 155 area of the half-size World View image contained a single color. The earlier 110% mission image contained 730 colors there. The complete logs also showed a separate 100% shader resource view failure (80070057) and no null texture exception at either scale. Samples during the two runs showed at least 64.93 GiB of host and 9.43 GiB of guest commit headroom. No new host exhaustion warning appeared. The guest graphics budget was unavailable. Log length samples only bound when lines became visible. The failing resource owner, cause, and relationship to the blank view remain unresolved.
