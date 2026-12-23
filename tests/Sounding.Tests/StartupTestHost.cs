@@ -104,18 +104,22 @@ namespace UnityEngine.InputSystem
     internal enum Key { F1 = 1, A = 20, B, D = 23, E, M = 32, S = 38 }
     internal sealed class Keyboard
     {
+        internal readonly record struct Keys(bool Ctrl, bool Shift, Key? First = null, Key? Second = null);
+        internal readonly record struct Button(bool isPressed);
+
         public static Keyboard current { get; } = new();
-        public bool ShortcutHeld;
-        public Keyboard ctrlKey => this;
-        public Keyboard shiftKey => this;
+        internal Keys Pressed;
+        public Button ctrlKey => new(Pressed.Ctrl);
+        public Button shiftKey => new(Pressed.Shift);
+        public Button this[Key key] => new(key == Pressed.First || key == Pressed.Second);
+
+        // Single-chord fixtures can still press and release all three keys together.
         public Key HeldKey = Key.F1 + 7;
-        private readonly Keyboard? inactive;
-        /// <summary>Creates a separate inactive keyboard for unpressed input.</summary>
-        public Keyboard() => inactive = new Keyboard(false);
-        /// <summary>Terminates construction of the inactive keyboard without creating another fallback.</summary>
-        private Keyboard(bool _) { }
-        public Keyboard this[Key key] => key == HeldKey ? this : inactive!;
-        public bool isPressed => ShortcutHeld;
+        public bool ShortcutHeld
+        {
+            get => Pressed.Ctrl && Pressed.Shift && this[HeldKey].isPressed;
+            set => Pressed = value ? new(true, true, HeldKey) : default;
+        }
     }
 }
 

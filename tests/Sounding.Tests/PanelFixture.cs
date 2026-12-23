@@ -231,10 +231,20 @@ internal static class PanelFixture
     public const string Version = "0.9.0";
     public sealed record Report(bool StartupComplete, bool ReportOpen);
     private static bool reportOpen, starting;
-    /// <summary>Supplies the startup and report gates for the current input sample.</summary>
-    public static Report GetUiState() => new Report(!starting, reportOpen);
+    private static int gateReads;
 
-    private enum EndSample { Capture, Phases, BetweenUpdates, NoSampledRelease, Unfocused, Editing, Starting, Report, Prompt }
+    /// <summary>Counts actual plugin requests for startup and report state.</summary>
+    public static Report GetUiState()
+    {
+        gateReads++;
+        return new Report(!starting, reportOpen);
+    }
+
+    private enum EndSample
+    {
+        Capture, Phases, BetweenUpdates, NoSampledRelease, Unfocused, Editing, Starting, Report, Prompt,
+        ModifiersHeld, MissingCtrl, MissingShift, ShiftLast, ConflictingLetters
+    }
 
     /// <summary>Checks how sampled B, M, M, E, and M chords reach the phase record through LateUpdate.</summary>
     private static void CheckPhaseShortcut(EndSample sample)
@@ -245,13 +255,12 @@ internal static class PanelFixture
         var tick = Bind("LateUpdate");
         var keyboard = Keyboard.current;
         var domain = Sounding.AppDomain.CurrentDomain;
-        var previous = (domain.KeelType, keyboard.HeldKey, keyboard.ShortcutHeld, Application.Focused, reportOpen, starting);
+        var previous = (domain.KeelType, keyboard.Pressed, Application.Focused, reportOpen, starting, gateReads);
         void Press(Key key, bool sampleRelease = true)
         {
-            keyboard.HeldKey = key;
-            keyboard.ShortcutHeld = true;
+            keyboard.Pressed = new(true, true, key);
             tick();
-            keyboard.ShortcutHeld = false;
+            keyboard.Pressed = default;
             if (sampleRelease) tick();
         }
         void Click(ViewCommand command, Guid target)
@@ -264,7 +273,8 @@ internal static class PanelFixture
         {
             domain.KeelType = typeof(PanelFixture);
             Application.Focused = true;
-            keyboard.ShortcutHeld = reportOpen = starting = false;
+            keyboard.Pressed = default;
+            reportOpen = starting = false;
             Bind("OnEnable")();
             tick();
             var session = ((StartupSession)typeof(Plugin).GetField("session", flags)!.GetValue(plugin)!).Captures;
@@ -278,7 +288,7 @@ internal static class PanelFixture
             if (sample == EndSample.Phases) Click(ViewCommand.PhasesTab, id);
             Check(windows.panel?.Target == id && windows.PaintedPhase == (sample == EndSample.Phases ? "P0001" : null),
                 $"Unexpected panel binding before End for {sample}.");
-            Press(Key.M, sampleRelease: sample != EndSample.NoSampledRelease);
+            Press(Key.M, sampleRelease: sample is not (EndSample.NoSampledRelease or EndSample.ModifiersHeld));
             Check(history.Phases.Active?.Start.Id == "P0001" && history.Bookmarks.Count == 3 &&
                 history.Bookmarks.Newest.Reference == "M0003", $"Lost a command before End for {sample}.");
             if (sample == EndSample.Prompt)
@@ -287,23 +297,43 @@ internal static class PanelFixture
                 Check(windows.panel!.ConfirmationId != Guid.Empty, "Cancel did not open a prompt.");
             }
 
-            // The fixture supplies chord state only. A press entirely between callbacks has no down sample.
+            // Count only the polls around E. Opening or dismissing a prompt has its own gate read.
+            int before = gateReads;
+            if (sample == EndSample.ModifiersHeld)
+            {
+                keyboard.Pressed = new(true, true);
+                tick();
+            }
             Application.Focused = sample != EndSample.Unfocused;
             windows.Editing = sample == EndSample.Editing;
             starting = sample == EndSample.Starting;
             reportOpen = sample == EndSample.Report;
-            keyboard.HeldKey = Key.E;
-            keyboard.ShortcutHeld = true;
+            keyboard.Pressed = sample switch
+            {
+                EndSample.MissingCtrl => new(false, true, Key.E),
+                EndSample.MissingShift or EndSample.ShiftLast => new(true, false, Key.E),
+                EndSample.ConflictingLetters => new(true, true, Key.M, Key.E),
+                _ => new(true, true, Key.E)
+            };
+            // A chord pressed and released between updates has no down sample.
             if (sample != EndSample.BetweenUpdates) tick();
             Application.Focused = true;
             windows.Editing = starting = reportOpen = false;
-            // Removing a block while still held must never turn it into a new press.
+            // Completing a partial chord can create an edge. Dropping a conflicting letter cannot.
+            if (sample is EndSample.ShiftLast or EndSample.ConflictingLetters)
+            {
+                Check(gateReads == before, $"Incomplete or conflicting shortcut reached Keel for {sample}.");
+                keyboard.Pressed = new(true, true, Key.E);
+            }
             if (sample != EndSample.BetweenUpdates) tick();
-            keyboard.ShortcutHeld = false;
+            keyboard.Pressed = default;
             tick();
+            bool accepted = sample is EndSample.Capture or EndSample.Phases or EndSample.ModifiersHeld or EndSample.ShiftLast;
+            bool reachesKeel = accepted || sample is EndSample.Starting or EndSample.Report or EndSample.Prompt;
+            int reads = gateReads - before;
+            Check(reads == (reachesKeel ? 1 : 0), $"Unexpected Keel reads around End for {sample}: {reads}.");
             if (sample == EndSample.Prompt) Click(ViewCommand.Dismiss, windows.panel!.ConfirmationId);
 
-            bool accepted = sample is EndSample.Capture or EndSample.Phases;
             var phase = history.Phases[0];
             Check(phase.Start.Id == "P0001" && phase.Start.Marker.Reference == "M0001" &&
                 phase.State == (accepted ? PhaseState.Completed : PhaseState.Active) &&
@@ -317,13 +347,13 @@ internal static class PanelFixture
                 phase.Cutoff == (accepted ? null : CaptureCompletion.Stopped) &&
                 history.Bookmarks.Newest.Label == (accepted ? "Bookmark 0005" : "Bookmark 0004"),
                 $"The next bookmark or Stop changed the End outcome for {sample}.");
-            Console.WriteLine($"  End {sample}, P0001 {phase.State}, End {phase.End?.Reference ?? "absent"}, " +
+            Console.WriteLine($"  End {sample}, Keel reads {reads}, P0001 {phase.State}, End {phase.End?.Reference ?? "absent"}, " +
                 $"last bookmark {history.Bookmarks.Newest.Reference}.");
         }
         finally
         {
             Bind("OnDisable")();
-            (domain.KeelType, keyboard.HeldKey, keyboard.ShortcutHeld, Application.Focused, reportOpen, starting) = previous;
+            (domain.KeelType, keyboard.Pressed, Application.Focused, reportOpen, starting, gateReads) = previous;
         }
     }
 
