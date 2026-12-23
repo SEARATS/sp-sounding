@@ -33,6 +33,8 @@ On **Phases**, prepare a label, a category, and an opening note. Select **Begin 
 
 Shortcuts also work with the panel closed. Release the keys before another command. Leave the text field first. To change either phase shortcut, edit its letter under `[Controls]` in `BepInEx/config/dev.sewerlabs.sounding.cfg` before launch. Use distinct letters A–Z except M, S, and D. Set either value to `None` to disable just that shortcut.
 
+Check Sea Power’s bindings before using shortcuts in a mission. The [tested profiles](../verification/milestone-3.md#offline-review-of-the-end-shortcut) also assign **Left Ctrl+Left Shift+E** to formation EMCON and **Left Ctrl+Left Shift+S** to formation surface search radar. To avoid those shortcuts, use the **End** button for the active phase on Phases, then **Stop now** on the panel. Check that the intended phase has closed before stopping. Stop truncates any phase still open.
+
 ```ini
 [Controls]
 BeginPhaseKey = B

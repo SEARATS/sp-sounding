@@ -512,3 +512,33 @@ Previous updated the selected frame and details in the command frame on all five
 **Cadence uncertainty.** Direct had 244 full passes and the candidate had 245 plus 64 targeted updates. The strict observer entry check flagged one 249.9909 ms gap. Entry and return bracket the [clock read](../../src/Sounding/CaptureViews.cs). The sample separation lies between 249.9873 and 250.0114 ms, so the exact gap remains unverified. Every five consecutive full passes spanned at least 1000.1474 ms on direct and 1009.6619 ms on the candidate, including uncertainty. Neither recorded a fifth full pass in one second.
 
 **Still open.** Windows 100% again logged a D3D11 texture allocation error and a null texture pointer. In the 110% Windows export, P0001 was truncated without an end marker after the driver sent Ctrl+Shift+E. Both guests retained B and E in the archived configuration. Exact input receipt and focus at the key edge were unobserved. Proton completed P0001 with Phases visible and an additional 750 ms before End. The two paths differ. Preserve both results without attributing a cause. The Pop-Out-only Wine/X11 hang, earlier matrix failures, untested controls, and missing comparisons remain open. This pass supplies no Windows timing, p95, startup, pacing, or display-presentation qualification. The original limits, including 2× for shared startup, still apply. No #117 exception, fallback decision, or #52 clearance follows.
+
+### Offline review of the End shortcut
+
+[#118](https://github.com/SEARATS/sp-sounding/issues/118) · [Draft PR #210](https://github.com/SEARATS/sp-sounding/pull/210) · **Blocked.** Reviewed [821bd62](https://github.com/SEARATS/sp-sounding/commit/821bd623d579748858d3f6322f65349495c3811d) with the fixture additions below. All six [0.3.14.3 files](#offline-control-and-footer-checks-on-03143) matched all five staging manifests. No product change or new retail run.
+
+**Windows, both mods, 110%.** The driver requested B, M, M, and E with Ctrl+Shift on Capture. It specified a 150 ms hold and a 620 ms pause between chords. The log timestamps each batch before dispatch. Snapshots after each batch showed focus and no Sounding edit. The End image still showed “Bookmark added.” The recording contains a 704.444 ms interval at frame 2,818, from 311.5781 to 1016.0221 ms after M0003. A whole press could fit between input polls. Neither the actual E transitions nor the polls are timestamped in this trace.
+
+The [shortcut](../../src/Sounding/Plugin.cs) samples current key state in LateUpdate. The [gate](../../src/Sounding/InvestigationControls.cs) requires a fresh, unambiguous chord, application focus, and no active Sounding editor. Keel must report Ready. A prompt blocks the command. Keyboard End takes the innermost active phase. The button binds to its painted target. The [recorder](../../src/Sounding/CaptureSession.cs) creates a bookmark on success. [Stop](../design/controls.md#19--unfinished-phases-interrupted-recordings-and-phase-retention) closes an open phase at cutoff without inventing a marker.
+
+Both final ZIPs passed strict validation and reopened with their saved selections. Each contained one P0001. Frame numbers on markers identify the latest recorded frame.
+
+| Archived sequence | Start, then ordinary bookmarks | End and subsequent bookmark | Reopened selection |
+|---|---|---|---:|
+| Windows on Capture | M0001 at 2,552, M0002 at 2,602, and M0003 at 2,798 | No explicit End. The next Mark created M0004 at 2,986. Stop truncated P0001 at tick 4,698,329,200. | 2,601 |
+| Proton on Phases with 750 ms extra before E | M0001 at 1,309, M0002 at 1,340, and M0003 at 1,490 | M0004 completed P0001 at 1,548. The next Mark created M0005 at 2,155. | 1,339 |
+
+**Binding overlap.** Both saved game profiles assign Left Ctrl+Left Shift+E to formation EMCON and Left Ctrl+Left Shift+S to formation surface search radar. Shift+M is a Formation Manager binding. That window appeared between both pairs of images. The archives cannot establish which game commands ran, modifier sides, focus at the edge, or why Windows lacked an End. The different Proton sequence cannot isolate any one variable.
+
+**Offline checks.** The [panel fixture](../../tests/Sounding.Tests/PanelFixture.cs) drove B, M, M, E, and M through the plugin with simulated keyboard, focus, editing, and Keel state. Both tabs completed at M0004 on a sampled, eligible E. A press between polls, no sampled release after M, lost focus, editing, startup, report ownership, and a prompt each left the phase active until Stop. All seven produced the same missing End and ordinary M0004. These are possible paths. The [model fixture](../../tests/Sounding.Tests/InvestigationControlsFixture.cs) separately checks held and conflicting chords, prepared text, stale clicks, and hidden-panel use.
+
+**Refresh.** The unchanged entry check still fails on candidate frames 2,305 and 2,320. The [10 MHz fixture](../../tests/Sounding.Tests/CaptureViewsFixture.cs) rejected sample gaps of 2,499,909 and 2,499,999 ticks and admitted both views once at 2,500,000. The [retail brackets](#combined-retest-on-03143) straddle the boundary. Seven adjacent pairs on direct and six on the candidate have lower bounds below 250 ms. Only one entry gap fell below it. The rolling counts stand independently. A direct trace of the stored shared tick would resolve the measurement ambiguity on a future run.
+
+**Windows log correction.** The earlier filter counted lines matching `Exception|^Error`. It missed D3D11 failures at **both** scales. Each original 100% player log had one null texture exception with MapGeometryLayer on the stack. Neither 110% log contained that exception. The table counts individual `8007000e` texture creation failure lines once per launch.
+
+| Combined build | 100% | 110% |
+|---|---:|---:|
+| 0.3.14.2 | 8 | 18 |
+| 0.3.14.3 | 17 | 2 |
+
+The 0.3.14.3 110% log names a 2400 × 2400 staging texture and a 4096 × 4096 RenderTexture. These lines lack timestamps. Later host commit pressure, the earlier terrain and World View observations, the hitch, and the missed End remain separate. Keep the [original matrix and #64 limitations](#mission-and-window-checks), [0.3.14.2 failures](#combined-regression-on-03142), [focused confirmations](#combined-retest-on-03143), and [preview criteria](../design/later-milestones.md#preview-decision-for-bundled-controls) separate. No #52 clearance.

@@ -14,6 +14,7 @@ internal static class CaptureViewsFixture
     /// <summary>Checks shared refresh timing, segment changes, frozen selection, and independent plot values.</summary>
     internal static void Run()
     {
+        CheckOverlaySpacing();
         long now = 0;
         int clocks = 0;
         var clock = new SessionClock(() => { clocks++; return now; }, 1000, DateTimeOffset.UnixEpoch);
@@ -188,6 +189,24 @@ internal static class CaptureViewsFixture
         now += 6000;
         views.Refresh(session);
         Check(views.Plot.Medians.FrameMs == 10, "The frozen median drifted.");
+    }
+
+    /// <summary>Checks the shared clock when the overlay joins a visible panel between full updates.</summary>
+    private static void CheckOverlaySpacing()
+    {
+        long now = 0;
+        using var session = new CaptureSession(new SessionClock(() => now, 10_000_000, DateTimeOffset.UnixEpoch));
+        var views = new CaptureViews(10) { PanelVisible = true };
+        Check(views.Refresh(session) == CaptureView.Panel, "The first panel update was lost.");
+        views.OverlayVisible = true;
+        // Supply actual clock samples here. The retail observer only bracketed the read.
+        now = 2_499_909;
+        Check(views.Refresh(session) == CaptureView.None, "An overlay opened a second refresh budget.");
+        now = 2_499_999;
+        Check(views.Refresh(session) == CaptureView.None, "The shared clock admitted an early update.");
+        now++;
+        Check(views.Refresh(session) == (CaptureView.Panel | CaptureView.Overlay) &&
+            views.Refresh(session) == CaptureView.None, "Panel and overlay did not share one due update.");
     }
 
     /// <summary>Counts warmed content updates and checks for managed allocations between them.</summary>
