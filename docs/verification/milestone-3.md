@@ -666,3 +666,28 @@ We used the [previous comparison](#windows-world-view-comparison-on-03144) as th
 The two nonzero full-log ratios were four and six resolves per observed camera frame. In the common image windows, sampled log growth gave approximately 3.97 and 5.95 per matching opaque callback. File offsets placed all new allocation errors in the logs before the first scene images. Buffering, unknown native handles, and the absence of per-request timestamps prevent assigning a caller or failure time. Both DXGI matches agreed within each sample window. Process GPU counters remained unavailable. The maximum camera callback intervals were longer while recording, with different instrumentation and post-observation work. These observations do not measure presentation latency or establish a pacing regression.
 
 **Disposition.** Keep rendering severity, native ownership, and the Keel 0.4.0 change card open. The detailed report and assemblies confirmed Sounding 0.3.14.4 and Controls 0.4.0. Only the previously accepted loader diagnostics retain their limited disposition. Two ordered observations per condition cannot exclude intermittent contributions. No Proton visit, transfer, recovery, or timing qualification. The [remaining checks](planned-tests.md) still block #118, phase [#94](https://github.com/SEARATS/sp-sounding/issues/94), and #52. Private evidence is in `artifacts/task-118-reverse-20261223-1516/report.md` and `artifacts/task-118-win-cba-20261223-1516/`.
+
+### Stage A offline rendering analysis
+
+[#118](https://github.com/SEARATS/sp-sounding/issues/118) · [Draft PR #210](https://github.com/SEARATS/sp-sounding/pull/210) · [Tested implementation](https://github.com/SEARATS/sp-sounding/commit/dfe9024fb407d9e90b83723c7c419b5a40a41e33) · [Stage tracker](planned-tests.md#windows-rendering-investigation-for-118)
+
+**Stage A complete. Rendering remains blocked.** Rechecked the unchanged six-file 0.3.14.4 package at evidence head `611aba6`. Sounding.dll SHA-256 was `8dd85bb848c20e297102a66473f15f3865c4a227ba87c3306e5686bef6b29f95`. The package suite passed 74 checks, and nine focused invocations passed separately. This was an offline review of retained Windows observations. Neither guest ran.
+
+**World View.** We checked the complete Player logs against the same ship and terrain regions. In each visit, a blank ship region coincided with at least one single-sample format 27 allocation failure at the World View dimensions. Every visible ship region lacked that exact failure. Format 27 failures at other sizes also occurred with a visible ship. The table lists counts per player in the order shown. The older visits have one retained comparison image per player. The two orders on 0.3.14.4 have four primary images per player.
+
+| Windows evidence | Conditions | Full-size format 27 failures | Blank conditions |
+| --- | --- | --- | --- |
+| Monitored 0.3.14.3 | 100%, 110% | 0, 3 | 110% |
+| Focused 0.3.14.4 | 100%, 110% | 1, 0 | 100% |
+| [First order](#windows-world-view-comparison-on-03144) at 100% | Absent, idle, recording | 0, 3, 0 | Idle |
+| First order at 110% | Absent, idle, recording | 1, 3, 4 | All three |
+| [Reverse order](#reverse-windows-rendering-comparison-on-03144) at 100% | Recording, idle, absent | 0, 0, 4 | Absent |
+| Reverse order at 110% | Recording, idle, absent | 0, 6, 0 | Idle |
+
+The 768 × 412 and 845 × 453 failures reached the logs before the initial images in the two ordered comparisons. The observed AGI camera and display shared a four-sample texture. The single-sample failures lack a native resource ID and caller. The association cannot establish which allocation failed, its exact time, or why. The reverse 110% absent run showed the ship despite zero reported bytes for subsequent full-size Amplify temporary textures. That reading alone cannot identify a blank view.
+
+**Two paths to check separately.** AGI assigns `_rtBrushOf` after constructing a Noesis texture source and brush. A caught draw error can lead to a transparent draw. Debug tracing was off, so a zero sampled reference cannot identify the branch. Separately, the game layers `RenderedLayer` and `MapGeometryLayer` store the incoming texture reference before wrapping it. A failed wrap can leave that reference in place. A later draw without a resize can skip replacement when the reference matches. The saved traces cannot tell whether that happened. The reverse 110% idle exception reached `RenderedLayer`. The other three map exceptions in the two orders reached `MapGeometryLayer`.
+
+**Sounding and Controls.** Startup checks the running Controls release and performs catalog discovery before manual recording. The idle path returns before constructing a panel when the windows are closed and recording is inactive. The inspected Sounding and Controls assemblies contained no direct render target allocation matching these failures. Startup work and indirect rendering through the game and UI remain possible contributors. Keep the four- and six-resolve cases separate. No new upstream acceptance, timing exception, or retail clearance.
+
+**Private observer 0.1.7.** The separate diagnostic build passed offline checks for 28 observation points, 56 missing or extra site cases, bounded output, and synthetic trace handling. It observes existing pointer results without issuing additional native pointer queries. Live binding, observer overhead, and the failure mechanism remain unverified. Private evidence and reproduction commands are in `artifacts/task-118-stage-a-20261223-1704/report.md`.
