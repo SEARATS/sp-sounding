@@ -118,12 +118,14 @@ All rows start **Open**. Link accepted evidence here and in the milestone summar
 | Stage | State | Evidence needed for a decision |
 | --- | --- | --- |
 | A · Offline analysis and observer | [Complete offline](milestone-3.md#stage-a-offline-rendering-analysis) | Reconcile the retained images and allocation records, separate map and World View paths, trace pre-mission work, and validate the diagnostic observer offline. |
-| B · Windows diagnostics | Planned, unrun | At 110% with both UI mods, identify which texture reached each layer, the pointer and wrap results, the AGI brush assignment or draw failure, and the rendered outcome. Correlate warnings with camera callbacks. Keep a missed failure or incomplete trace inconclusive. |
+| B · Windows diagnostics | [Rehearsed offline](milestone-3.md#stage-b-offline-rehearsal). Live work unauthorized and unrun | At 110% with AGI and Pop-Out, compare the idle bundle first and both Sounding and Controls absent second. Verify observation before mission entry. Match the paused camera and images. Separate AGI submission, live map and geometry publication, and buffered log arrivals. Compare warnings per observed camera callback. Review each attempt and stop early for sufficient evidence, actionable worsening, or failed safeguards. |
 | C · Isolate components | Conditional, unrun | Compare the same failure path with Sounding and Controls absent, Controls alone, and the unchanged bundle. Separate startup, idle, and activation. Identify a repeatable component effect or bound any worsening under matched conditions. |
 | D · Graphics setting | Conditional, unrun | Vary one implicated setting in matching control and bundle cases. Confirm actual target dimensions and sample counts, repeat the original setting, and check whether the failure follows the change. A workaround leaves the original case open. |
 | E · Independent Windows system | Conditional, unrun | If the guest environment remains suspect, compare the original workload and control on a representative physical system. Require evidence that the environment explains the difference and that the affected functions work. A single clean launch is inconclusive. |
 
-For each finding, fix and verify an attributable regression or establish independent reproduction, no material worsening by Sounding, and verifiable Sounding behavior. Otherwise keep it open. The other integrated UI and timing requirements remain in force.
+Stage B proposes one Windows visit with at most two launch requests and no retries. A failed or uncertain request counts. The absent control requires a complete first review and a specific remaining question. A missed failure, incomplete trace, or covered region leaves that finding open. A clean pair cannot clear an intermittent failure.
+
+For each finding, fix and verify an attributable regression or establish independent reproduction, no material contribution or worsening by Sounding, and verifiable Sounding behavior. Otherwise keep it open. The other integrated UI and timing requirements remain in force.
 
 ## Milestone 2 code documentation
 
