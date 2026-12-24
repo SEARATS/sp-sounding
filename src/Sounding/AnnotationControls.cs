@@ -15,7 +15,10 @@ namespace Sounding
     internal sealed partial class CapturePanel
     {
         internal bool NotesTab { get; private set; }
-        private bool editingBookmark, finishAfterSave;
+        private bool editingBookmark;
+        private Task? saving, finishing;
+        private Guid savingId;
+        private long savingVersion;
         internal string? NoteId => editingBookmark ? Review.BookmarkId : Review.Current?.Start.Id;
         internal bool EditingBookmark => editingBookmark;
 
@@ -46,15 +49,16 @@ namespace Sounding
         internal void EditNote(CaptureSession session, Guid target, string? paintedId, string field, string? text)
         {
             if (!NotesTab || Confirmation != ViewCommand.None || session.External || target != Identity(session) ||
-                target != Target || session.State != CaptureState.Frozen || !(Review.DisplayNotes is AnnotationBook book) ||
-                !book.Available || book != session.Frozen!.Annotations) return;
+                target != Target || DisplayState(session) != CaptureState.Frozen || !(Review.DisplayNotes is AnnotationBook book) ||
+                book.ReadOnly || !book.Available || book != session.Frozen!.Annotations) return;
             bool general = field == "investigation";
             if (!general && (paintedId == null || paintedId != NoteId || field == "closing" && editingBookmark)) return;
             string id = general ? "" : paintedId!;
             if (text == Original(field)) text = null;
             if (general) field = "note";
             book.Set(id, field, text);
-            Message = text != null && !AnnotationBook.ValidText(id, field, text)
+            pendingFeedback |= PanelFeedback.Notes;
+            Message = !book.ValidDraft
                 ? "Check length, blank labels, paths, and identifying text before saving."
                 : book.Dirty ? "Unsaved edits. The original recording stays unchanged." : "No unsaved edits.";
         }
@@ -66,16 +70,25 @@ namespace Sounding
             var book = held.Annotations;
             if (command == ViewCommand.NotesTab)
             {
+                pendingFeedback |= PanelFeedback.Page;
                 NotesTab = true;
                 PhasesTab = false;
                 editingBookmark = Review.Phase == 0;
                 Review.Annotated = true;
             }
-            else if (command == ViewCommand.AnnotationView) Review.Annotated = !Review.Annotated;
+            else if (command == ViewCommand.AnnotationView)
+            {
+                Review.Annotated = !Review.Annotated;
+                pendingFeedback |= PanelFeedback.Page;
+            }
             else if (!NotesTab) return;
             else if (command == ViewCommand.NotePhase || command == ViewCommand.NoteBookmark)
-                editingBookmark = command == ViewCommand.NoteBookmark;
-            else if (session.External || session.State != CaptureState.Frozen || !book.Available) return;
+            {
+                bool bookmark = command == ViewCommand.NoteBookmark;
+                if (bookmark ? Review.BookmarkId == null : Review.Current == null) return;
+                editingBookmark = bookmark;
+            }
+            else if (session.External || DisplayState(session) != CaptureState.Frozen || !book.Available || book.ReadOnly) return;
             else if (command == ViewCommand.SaveNotes) { SaveNotes(session, false); return; }
             else if (!Review.Annotated) return;
             else if (command == ViewCommand.AddRetrospective)
@@ -103,17 +116,26 @@ namespace Sounding
                 EditNote(session, Target, NoteId, field, null);
             }
             Review.Present(book, held.StartTicks);
+            pendingFeedback |= PanelFeedback.Notes;
         }
 
         /// <summary>Hands a dirty draft of a published manual capture to one background writer.</summary>
         private void SaveNotes(CaptureSession session, bool finish)
         {
             var frozen = session.Frozen;
-            if (session.External || session.State != CaptureState.Frozen || !(frozen?.PublishedPath is string path) ||
-                !frozen.Annotations.Dirty || frozen.AnnotationWrite != null) return;
-            finishAfterSave = finish;
+            if (session.External || DisplayState(session) != CaptureState.Frozen || !(frozen?.PublishedPath is string path) ||
+                !frozen.Annotations.Dirty || !frozen.Annotations.Available || frozen.Annotations.ReadOnly) return;
             var book = frozen.Annotations;
-            frozen.AnnotationWrite = Task.Run(() => book.TrySave(path));
+            pendingFeedback |= PanelFeedback.Notes;
+            if (!book.ValidDraft)
+            {
+                Message = "Correct invalid annotations before saving.";
+                return;
+            }
+            savingId = frozen.LastSegment.CaptureId;
+            savingVersion = book.Version;
+            saving = frozen.AnnotationWrite = Task.Run(() => book.TrySave(path));
+            finishing = finish ? frozen.AnnotationWrite : null;
             Message = "Saving annotations…";
         }
 
@@ -127,12 +149,21 @@ namespace Sounding
         internal void PollNotes(CaptureSession session)
         {
             var frozen = session.Frozen;
-            if (frozen?.AnnotationWrite?.IsCompleted != true) return;
+            var write = frozen?.AnnotationWrite;
+            if (frozen == null || write == null || write != saving || !write.IsCompleted) return;
+            saving = null;
             frozen.AnnotationWrite = null;
+            bool finish = finishing == write;
+            finishing = null;
+            if (savingId != frozen.LastSegment.CaptureId || savingId != Identity(session)) return;
             var book = frozen.Annotations;
-            Message = book.Dirty ? SaveProblem(book) : "Annotations saved.";
-            if (finishAfterSave && !book.Dirty) session.Finish(frozen.LastSegment.CaptureId);
-            finishAfterSave = false;
+            bool clean = !write.IsFaulted && !write.IsCanceled && !book.Dirty && book.Error == null &&
+                book.Version == savingVersion;
+            Message = write.IsFaulted ? "Annotation save failed. " + write.Exception!.GetBaseException().Message :
+                write.IsCanceled ? "Annotation save canceled." :
+                book.Error != null ? SaveProblem(book) : clean ? "Annotations saved." : "Unsaved changes remain.";
+            pendingFeedback |= PanelFeedback.Notes;
+            if (finish && clean) session.Finish(savingId);
         }
     }
 }

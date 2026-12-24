@@ -9,18 +9,36 @@ using System.Reflection;
 
 namespace Sounding
 {
-    internal sealed class NativeWindows(BepInEx.Configuration.ConfigFile config, Action<ViewCommand, Guid> queue) : IDisposable
+    internal sealed partial class NativeWindows(BepInEx.Configuration.ConfigFile config, Action<ViewCommand, Guid> queue) : IDisposable
     {
         internal static NativeWindows? Last;
         internal Action<ViewCommand, Guid> Click => queue;
         internal bool Editing { get; set; }
-        internal string? PaintedPhase => null;
-        /// <summary>Supplies no review selection in the startup host.</summary>
-        internal string? ReviewTarget(ViewCommand action) => null;
-        /// <summary>Leaves the model unchanged because this host has no text editors.</summary>
-        internal void ReadEdits(CapturePanel model, CaptureSession session) { }
-        /// <summary>Records the latest host to receive a paint request.</summary>
-        internal void Paint(CapturePanel model, CaptureSession session, CaptureView due) { _ = config; Last = this; }
+        internal Surface? panel, overlay, indicator;
+        /// <summary>Returns the fixture surface at the current attachment.</summary>
+        private static Surface? Current(Surface? view) => view;
+
+        /// <summary>Runs the real control renderers over simulated attachments.</summary>
+        internal void Paint(CapturePanel model, CaptureSession session, CaptureView due)
+        {
+            _ = config;
+            Last = this;
+            Bind(ref panel, CaptureView.Panel);
+            Bind(ref overlay, CaptureView.Overlay);
+            Bind(ref indicator, CaptureView.Indicator);
+            if (panel != null)
+            {
+                panel.Present(model, session, true);
+                ViewContent.Windows(panel, indicator != null, overlay != null);
+            }
+            if (overlay != null) ViewContent.Overlay(overlay, model);
+
+            void Bind(ref Surface? view, CaptureView kind)
+            {
+                if ((due & kind) == 0) view = null;
+                else (view ??= new Surface()).Target = CapturePanel.Identity(session);
+            }
+        }
         /// <summary>Leaves placement unchanged in the windowless host.</summary>
         internal void Reset() { }
         /// <summary>Simulates shutdown without native view resources.</summary>
@@ -83,21 +101,28 @@ namespace UnityEngine
 
 namespace UnityEngine.InputSystem
 {
-    internal enum Key { F1 = 1, A = 20, B, D = 23, E, M = 32, S = 38 }
+    internal enum Key { None, F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12,
+        A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
+        Semicolon, Quote, Slash, Backslash, LeftAlt, LeftMeta, RightMeta }
     internal sealed class Keyboard
     {
+        internal readonly record struct Keys(bool Ctrl, bool Shift, Key? First = null, Key? Second = null);
+        internal readonly record struct Button(bool isPressed);
+
         public static Keyboard current { get; } = new();
-        public bool ShortcutHeld;
-        public Keyboard ctrlKey => this;
-        public Keyboard shiftKey => this;
-        public Key HeldKey = Key.F1 + 7;
-        private readonly Keyboard? inactive;
-        /// <summary>Creates a separate inactive keyboard for unpressed input.</summary>
-        public Keyboard() => inactive = new Keyboard(false);
-        /// <summary>Terminates construction of the inactive keyboard without creating another fallback.</summary>
-        private Keyboard(bool _) { }
-        public Keyboard this[Key key] => key == HeldKey ? this : inactive!;
-        public bool isPressed => ShortcutHeld;
+        internal Keys Pressed;
+        public Button ctrlKey => new(Pressed.Ctrl);
+        public Button altKey => this[Key.LeftAlt];
+        public Button shiftKey => new(Pressed.Shift);
+        public Button this[Key key] => new(key == Pressed.First || key == Pressed.Second);
+
+        // Single-chord fixtures can still press and release all three keys together.
+        public Key HeldKey = Key.U;
+        public bool ShortcutHeld
+        {
+            get => Pressed.Ctrl && Pressed.Shift && this[HeldKey].isPressed;
+            set => Pressed = value ? new(true, true, HeldKey) : default;
+        }
     }
 }
 
@@ -143,18 +168,14 @@ namespace UnityEngine.SceneManagement
 
 namespace SeapowerUI
 {
-    internal sealed class MissionEditorView
-    {
-        internal bool IsLoaded { get; set; }
-    }
+    internal sealed class MissionEditorView : Noesis.FrameworkElement { }
 
     internal sealed class WindowHostManager
     {
         /// <summary>Reports whether a window host has been assigned.</summary>
         internal static bool InstanceExists(bool create) => Instance.CurrentHost != null;
         internal static WindowHostManager Instance { get; } = new();
-        internal WindowHostManager? CurrentHost { get; set; }
-        internal object? AssociatedObject { get; set; }
+        internal WindowHost? CurrentHost { get; set; }
     }
 }
 

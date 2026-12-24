@@ -13,7 +13,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using BepInEx;
 using BepInEx.Bootstrap;
-using BepInEx.Configuration;
 using SeapowerUI.ViewModels;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -37,11 +36,12 @@ namespace Sounding
             this.checkControls = checkControls;
         }
 
-        private ConfigEntry<int>? armFunctionKey, panelFunctionKey;
+        private ShortcutBindings? bindings;
         private CapturePanel? panel;
         private NativeWindows? windows;
         private ViewCommand pending;
         private Guid pendingTarget;
+        private object? pendingSource;
         private bool uiFailed;
         private Guid sessionId;
         private Guid reportedBroadCapture;
@@ -53,7 +53,6 @@ namespace Sounding
         private bool bindKeel;
         private Task<MissionBinding>? mission;
         private float nextScenarioCheck;
-        private char? beginKey, endKey;
         private string? pendingEnd;
         private FrameHeartbeat? heartbeat;
         private ShortcutGate shortcuts = new ShortcutGate();
@@ -129,14 +128,9 @@ namespace Sounding
             }
 
             loaderVersion = keelVersion;
-            armFunctionKey = Config.Bind("Controls", "ArmFunctionKey", 8, new ConfigDescription(
-                "Function key number (1–12) to press with Ctrl+Shift to arm Sounding when idle.",
-                new AcceptableValueRange<int>(1, 12)));
-            panelFunctionKey = Config.Bind("Controls", "PanelFunctionKey", armFunctionKey.Value == 9 ? 10 : 9,
-                new ConfigDescription("Function key number for Ctrl+Shift to show or hide the Sounding panel.",
-                    new AcceptableValueRange<int>(1, 12)));
-            Logger.LogInfo($"Sounding controls initialized (Ctrl+Shift+F{armFunctionKey.Value}).");
-            Logger.LogInfo($"Sounding panel shortcut is Ctrl+Shift+F{PanelKey}.");
+            bindings = new ShortcutBindings(Config, warning => Logger.LogWarning(warning));
+            Logger.LogInfo($"Sounding controls initialized ({bindings.Hint(ViewCommand.Arm)}).");
+            Logger.LogInfo($"Sounding panel shortcut is {bindings.Hint(ViewCommand.Panel)}.");
             controlSettings ??= new ControlSettings(Config.Bind("ExternalControl", "Enabled", false,
                 "Enable controlled command verification on the next launch. Leave off for ordinary play.").Value,
                 Environment.GetCommandLineArgs(), Config.Bind("ExternalControl", "PollIntervalMs", 100,
@@ -145,20 +139,6 @@ namespace Sounding
                 Logger.LogWarning("Both Sounding External Control flags were supplied. External Control is disabled.");
             Logger.LogInfo($"Sounding External Control saved={controlSettings.Saved}, effective={controlSettings.Enabled}, " +
                 $"override={controlSettings.Override ?? "none"}.");
-            beginKey = Binding("BeginPhaseKey", "B");
-            endKey = Binding("EndPhaseKey", "E");
-            if (beginKey != null && beginKey == endKey)
-                Logger.LogWarning("Begin and End use the same key. Choose distinct phase shortcuts.");
-            char? Binding(string name, string fallback)
-            {
-                string value = Config.Bind("Controls", name, fallback,
-                    "Letter to press with Ctrl+Shift. Use A-Z excluding M, S, and D, or None to disable.").Value;
-                char? key = ShortcutGate.Binding(value);
-                if (key == null && !string.IsNullOrEmpty(value) && !value.Equals("None", StringComparison.OrdinalIgnoreCase))
-                    Logger.LogWarning(name + " disabled. Choose a valid letter or None.");
-                return key;
-            }
-
             var detection = Config.Bind("Recording", "DetectScenario", true,
                 "Detect the current game context and localized mission title during recording.");
             session = new StartupSession(() =>
@@ -257,9 +237,6 @@ namespace Sounding
             }
         }
 
-        private int PanelKey => panelFunctionKey!.Value != armFunctionKey!.Value
-            ? panelFunctionKey.Value : armFunctionKey.Value == 9 ? 10 : 9;
-
         /// <summary>Logs the compatibility failure and leaves input and sampling inactive until re-enabled.</summary>
         private void Incompatible(string reason)
         {
@@ -306,35 +283,17 @@ namespace Sounding
         private bool ReadShortcut(out ViewCommand command)
         {
             var keyboard = Keyboard.current;
-            var found = ViewCommand.None;
             bool conflict = false;
-            if (keyboard != null && keyboard.ctrlKey.isPressed && keyboard.shiftKey.isPressed)
-            {
-                Check(Key.F1 + armFunctionKey!.Value - 1, ViewCommand.Arm);
-                Check(Key.F1 + PanelKey - 1, ViewCommand.Panel);
-                Check(Key.M, ViewCommand.Mark);
-                Check(Key.S, ViewCommand.Stop);
-                Check(Key.D, ViewCommand.Discard);
-                if (beginKey is char begin) Check(Key.A + (begin - 'A'), ViewCommand.BeginPhase);
-                if (endKey is char end) Check(Key.A + (end - 'A'), ViewCommand.EndPhase);
-            }
-            command = found;
-            return shortcuts.Press(found, conflict, found != ViewCommand.None && Application.isFocused,
-                found != ViewCommand.None && windows?.Editing == true);
-
-            void Check(Key key, ViewCommand action)
-            {
-                if (!keyboard![key].isPressed) return;
-                if (found != ViewCommand.None) conflict = true;
-                found = action;
-            }
+            command = keyboard == null ? ViewCommand.None : bindings!.Read(keyboard, out conflict);
+            return shortcuts.Press(command, conflict, command != ViewCommand.None && Application.isFocused,
+                command != ViewCommand.None && windows?.Editing == true);
         }
 
         /// <summary>Applies cutoffs, edits, and controls before checkpoint scheduling and window refresh.</summary>
         private void LateUpdate()
         {
             if (bindKeel) Initialize();
-            if (session == null || armFunctionKey == null)
+            if (session == null || bindings == null)
                 return;
 
             session.Captures.PollTail();
@@ -382,11 +341,12 @@ namespace Sounding
             if (pending != ViewCommand.None) return;
             pending = action;
             pendingTarget = target;
+            pendingSource = windows?.Source(action);
             pendingEnd = action == ViewCommand.EndPhase ? windows?.PaintedPhase :
                 action >= ViewCommand.Branch1 && action <= ViewCommand.JumpBookmark ? windows?.ReviewTarget(action) : null;
         }
 
-        /// <summary>Paints only due views and isolates a failed refresh until the panel shortcut retries it.</summary>
+        /// <summary>Paints due data or pending command feedback and isolates failures until the panel shortcut retries.</summary>
         private void RefreshWindows()
         {
             if (uiFailed || session == null) return;
@@ -395,21 +355,24 @@ namespace Sounding
                 var captures = session.Captures;
                 if (panel?.Visible != true && (!captures.IsSampling || panel?.Views.ShowIndicator(captures) == false))
                 {
+                    panel?.Hidden();
                     if (windows != null) ReleaseWindows();
                     return;
                 }
                 panel ??= new CapturePanel();
                 panel.ControlNotice = control?.Notice;
                 var due = panel.Refresh(captures);
-                if (due == CaptureView.None) return;
+                if (due == CaptureView.None)
+                {
+                    if (panel.Feedback != PanelFeedback.None) windows?.ShowFeedback(panel, captures);
+                    return;
+                }
                 if (windows == null)
                 {
-                    panel.BeginHint = KeyHint(beginKey) + "  ·  Blank label uses the next ID";
-                    panel.EndHint = KeyHint(endKey) + "  ·  Add bookmark with Ctrl+Shift+M";
+                    panel.BeginHint = bindings!.Hint(ViewCommand.BeginPhase) + "  ·  Blank label uses the next ID";
+                    panel.EndHint = bindings.Hint(ViewCommand.EndPhase) + "  ·  Bookmark " + bindings.Hint(ViewCommand.Mark);
                     windows = new NativeWindows(Config, Queue);
                 }
-                string KeyHint(char? key) => key == null ? "Shortcut off" :
-                    beginKey == endKey ? "Key conflict" : "Ctrl+Shift+" + key;
                 windows.Paint(panel, captures, due);
             }
             catch (Exception error)
@@ -434,8 +397,11 @@ namespace Sounding
         {
             if (session == null || readKeel == null) return;
             var action = pending;
+            var source = pendingSource;
             pending = ViewCommand.None;
-            bool pressed = ReadShortcut(out var command);
+            pendingSource = null;
+            bool shortcut = ReadShortcut(out var command);
+            bool pressed = shortcut;
             bool armPressed = pressed && command == ViewCommand.Arm;
             if (pressed) action = command == ViewCommand.Panel ? ViewCommand.Panel : ViewCommand.None;
             else if (action != ViewCommand.None) pressed = Application.isFocused;
@@ -468,6 +434,9 @@ namespace Sounding
                     try
                     {
                         panel ??= new CapturePanel();
+                        if (!shortcut && (windows?.Accepts(source, action, panel, captures) != true ||
+                            (action == ViewCommand.EndPhase || action >= ViewCommand.Branch1 &&
+                            action <= ViewCommand.JumpBookmark) && pendingEnd == null)) return;
                         if (action == ViewCommand.Panel && uiFailed)
                         {
                             uiFailed = false;

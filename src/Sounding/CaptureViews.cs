@@ -99,6 +99,37 @@ namespace Sounding
         /// <summary>Drops the frame number without releasing review data.</summary>
         internal void ClearSelection() => selectedNumber = null;
 
+        /// <summary>Finds the last retained memory reading in this segment at or before the frame end.</summary>
+        internal static MemorySample? MemoryAt(IHistoryView<MemorySample> rows, FrameRecord frame) =>
+            AtEnd(rows, frame, sample => (sample.Segment.Number, sample.Ticks));
+
+        /// <summary>Breaks ties by insertion order, including across the two merged marker rings.</summary>
+        internal static CaptureMarker? MarkerAt(IHistoryView<CaptureMarker> rows, FrameRecord frame) =>
+            AtEnd(rows, frame, marker => (marker.Segment.Number, marker.Ticks));
+
+        /// <summary>Searches the chronological view by segment and tick without retaining a ring slot.</summary>
+        private static T? AtEnd<T>(IHistoryView<T> rows, FrameRecord frame, Func<T, (long Segment, long Ticks)> key)
+            where T : struct
+        {
+            int lo = 0, hi = rows.Count;
+            T? found = null;
+            while (lo < hi)
+            {
+                int mid = lo + (hi - lo) / 2;
+                var row = rows[mid];
+                var stamp = key(row);
+                if (stamp.Segment > frame.Segment.Number ||
+                    stamp.Segment == frame.Segment.Number && stamp.Ticks > frame.EndTicks)
+                    hi = mid;
+                else
+                {
+                    if (stamp.Segment == frame.Segment.Number) found = row;
+                    lo = mid + 1;
+                }
+            }
+            return found;
+        }
+
         /// <summary>Looks up the original frame number in the sealed recording.</summary>
         private static FrameRecord? Find(FrozenCapture frozen, long number) => Find(frozen.Frames, number);
 

@@ -10,9 +10,9 @@ With the game closed, install the supplied complete `Sounding` folder under `Sea
 
 ## Find a slowdown
 
-1. Load a repeatable mission. Close Keel’s report and press **Ctrl+Shift+F9**. Show the overlay. Use **Move displays** and **Lock displays** to place it clear of your controls. Watch the frame-time graph as you repeat the action.
+1. Load a repeatable mission. Close Keel’s report and press **Ctrl+Shift+H**. Show the overlay. Use **Move displays** and **Lock displays** to place it clear of your controls. Watch the frame-time graph as you repeat the action.
 2. Open **Capture**, choose continuous recording and the discovery preset, and arm. Note the recording ID and the indicator. A continuous recording keeps running after a hitch. Hide the panel to play.
-3. Press **Ctrl+Shift+B** as you begin the action. Press **Ctrl+Shift+M** at the hitch, then **Ctrl+Shift+E** as the action ends. Stop promptly to retain nearby frames. Wait for **Frozen**.
+3. Press **Ctrl+Shift+Semicolon** as you begin the action. Press **Ctrl+Shift+V** at the hitch, then **Ctrl+Shift+Quote** as the action ends. Stop promptly to retain nearby frames. Wait for **Frozen**.
 4. In **Phases**, select the interval. Pick the slowest available frame and look at **Mods**. Write down the leading measured contributor, its observed self time, call count, coverage, and any unexplained time. A mod with no probes could still matter.
 5. Export, wait for publication, save any notes, and choose **Finish**. Keep the ZIP or directory and any notes file. If writing fails, keep the game open, correct the problem, and retry the same recording.
 

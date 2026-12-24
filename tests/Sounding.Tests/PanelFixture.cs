@@ -20,6 +20,8 @@ internal static class PanelFixture
     {
         CheckMarkup();
         CheckPlacement();
+        WindowHostsFixture.Run();
+        FeedbackFixture.Run();
         WindowTransfer transfer = default;
         Check(transfer.Wait(true, false) && !transfer.Wait(true, false),
             "A missing destination must recover after one refresh.");
@@ -27,7 +29,10 @@ internal static class PanelFixture
         Check(!transfer.Wait(false, false) && !transfer.Wait(true, true) && transfer.Wait(true, false),
             "Close or monitor loss waited for a transfer.");
         CheckInput();
+        CheckShortcutProfiles();
         ConfiguredShortcuts();
+        foreach (var sample in Enum.GetValues<EndSample>()) CheckPhaseShortcut(sample);
+        CheckPhaseShortcut(EndSample.Capture, legacy: false);
         string root = Scratch();
         try
         {
@@ -61,7 +66,8 @@ internal static class PanelFixture
                 Check(controls.Name.LocalName == "Grid" && rows.SequenceEqual(new[] { "Auto", "*", "Auto" }) &&
                     details.Name.LocalName == "ScrollViewer" && (string?)details.Attribute("Grid.Row") == "1" &&
                     footer.Descendants().Any(e => (string?)e.Attribute(name) == "Export") &&
-                    footer.Descendants().Any(e => (string?)e.Attribute(name) == "Budget"),
+                    new[] { "Budget", "Place", "Reset" }.All(key =>
+                        footer.Descendants().Any(e => (string?)e.Attribute(name) == key)),
                     "Pop-Out needs a scrolling review between the header and the visible footer.");
                 Check(document.Descendants().Any(e => e.Name.LocalName == "ControlTemplate" &&
                     (string?)e.Attribute("TargetType") == "TextBox" &&
@@ -87,6 +93,10 @@ internal static class PanelFixture
                 Check(slot.Name.LocalName == "ContentPresenter" && (string?)slot.Attribute("Grid.Column") == "1" &&
                     (string?)slot.Attribute("ContentTemplate") == "{TemplateBinding ButtonsTemplate}",
                     "The header needs a dedicated button presenter for AGI.");
+                Check((string?)slot.Attribute("Margin") == "{TemplateBinding Padding}" &&
+                    (string?)slot.Attribute("Height") == "26" && slot.Parent!.Attribute("Height") == null &&
+                    (string?)document.Descendants().First(e => e.Name.LocalName == "RowDefinition").Attribute("Height") == "Auto",
+                    "The indicator must reserve the floating host's resize band without clipping the title.");
             }
             if (view == "TitleButtons")
             {
@@ -94,6 +104,14 @@ internal static class PanelFixture
                 Check(close.Name.LocalName == "Button" && close.Parent?.Name.LocalName == "StackPanel" &&
                     (string?)close.Parent.Attribute("Orientation") == "Horizontal",
                     "The close button needs a shared row for optional title commands.");
+                const float scale = 720f / 1080;
+                float inset = WindowTransfer.TitleInset(CaptureView.Indicator, false);
+                Check((string?)close.Attribute("Width") == "26" && (string?)close.Attribute("Height") == "26" &&
+                    inset * scale >= 8 + 1,
+                    "The floating X intersects the resize band at 720p.");
+                Check(WindowTransfer.TitleInset(CaptureView.Indicator, true) == 0 &&
+                    WindowTransfer.TitleInset(CaptureView.Panel, false) == 0 &&
+                    WindowTransfer.TitleInset(CaptureView.Overlay, false) == 0, "Changed an unrelated title.");
             }
             if (view != "Panel") continue;
             Check((string?)labels["Identity"].Attribute("TextWrapping") == "Wrap",
@@ -114,6 +132,69 @@ internal static class PanelFixture
         }
     }
 
+    /// <summary>Replays both saved 110% layouts and exercises resize, drag, and native preference recovery.</summary>
+    private static void CheckPanelBounds(ViewPlacement panel)
+    {
+        const float left = 492, top = 143, width = 578, title = ViewPlacement.TitleHeight;
+        const float scaled = 1080 / 1.1f;
+        Check(ViewPlacement.PanelHeight(1080, top) == 830 && ViewPlacement.PanelHeight(scaled, top) == 812 &&
+            ViewPlacement.PanelHeight(scaled, 53.3f / 1.1f) == 830, "Unexpected body height before or after a drag.");
+        foreach (float height in new[] { 1080, scaled, 720, 600, 516, 480, 1080 })
+        {
+            float body = ViewPlacement.PanelHeight(height, top);
+            var shown = ViewPlacement.Fit(left, top, 1920, height, width, body + title);
+            Check(shown.X == left && shown.Y == (height >= 720 ? top : Math.Max(0, height - 516)),
+                "Moved a fitting origin or lost the title when space ran out.");
+            Check(body >= 490 && body <= 830 && (height < 516 || shown.Y + title + body <= height),
+                "The header or fixed footer did not fit the viewport.");
+        }
+        float bottom = (top + title + ViewPlacement.PanelHeight(scaled, top)) * 1.1f;
+        Check(Math.Abs(bottom - 1079.1f) < 0.01f && bottom - 15 * 1.1f < 1080,
+            "The 110% panel or its bottom row is clipped.");
+        Check(bottom - 15 * 1.1f > 1080 - 32 * 1.1f,
+            "The screen-only fit no longer reproduces the obscured hit boxes.");
+        CheckMissionFooter(panel);
+        panel.Save(left, top);
+        var native = panel.Resolve(1920, scaled, width, ViewPlacement.PanelHeight(scaled) + title);
+        Check(native.X == left && native.Y == scaled - 856 && panel.Resolve(1920, 1080, width, 856) == (left, top),
+            "Native layout adopted the managed height or overwrote a saved coordinate.");
+        Check(ViewPlacement.Fit(480, 300, 800, 720, width, 516) == (222, 204) &&
+            ViewPlacement.Fit(-80, -1, 500, 480, width, 516) == (0, 0), "Lost an edge on a smaller display.");
+        Console.WriteLine($"  Managed 110% panel bottom {bottom:F1} px, footer bottom {bottom - 15 * 1.1f:F1} px.");
+    }
+
+    /// <summary>Replays the full-width mission row, its disappearance, and a lower drag at multiple scales.</summary>
+    private static void CheckMissionFooter(ViewPlacement panel)
+    {
+        const float width = 578, title = ViewPlacement.TitleHeight;
+        panel.Save(492, 143);
+        foreach (var (pixels, scale) in new[] { (1080, 1f), (1080, 1.1f), (900, 1.1f * 900 / 1080), (1080, 1.1f) })
+        {
+            float h = pixels / scale, w = h * 16 / 9;
+            foreach (float inset in new[] { 32f, 48f, 0f, 32f })
+            {
+                float edge = ViewPlacement.PanelBottom(h, 492, width, 0, w, h - inset, h);
+                Check(inset == 0 ? edge == h : edge < h - inset, "Stale HUD boundary at a fixed viewport.");
+                foreach (float y in new[] { 143f, 320f, h - 20 })
+                {
+                    float body = ViewPlacement.PanelHeight(edge, y);
+                    var fit = ViewPlacement.Fit(492, y, w, edge, width, body + title);
+                    float bottom = (fit.Y + body + title) * scale;
+                    float hitBottom = bottom - 15 * scale;
+                    Check(fit.X == 492 && (y + 516 > edge || fit.Y == y) && body >= 490 &&
+                        bottom <= pixels - inset * scale + .01f && hitBottom < pixels - inset * scale,
+                        "Footer hit boxes reach the mission row or a fitting title moved.");
+                    if (y == 143 && inset == 32)
+                        Console.WriteLine($"  Mission {pixels} at scale {scale:F3}, panel {bottom:F1}, row {hitBottom:F1}, HUD {(h - inset) * scale:F1} px.");
+                }
+            }
+        }
+        Check(ViewPlacement.PanelBottom(600, 200, width, 0, 200, 568, 600) == 600 &&
+            ViewPlacement.PanelBottom(600, 200, width, 778, 800, 568, 600) == 600 &&
+            ViewPlacement.PanelBottom(600, 200, width, 0, 800, 568, 600) < 568 &&
+            panel.Resolve(1920, 1080, width, 856) == (492, 143), "Nonoverlapping HUD or saved origin changed.");
+    }
+
     /// <summary>Verifies anchors, viewport clamping, preference migration, and bounded transfer waiting.</summary>
     private static void CheckPlacement()
     {
@@ -122,6 +203,7 @@ internal static class PanelFixture
         var overlay = new ViewPlacement(config, CaptureView.Overlay);
         var indicator = new ViewPlacement(config, CaptureView.Indicator);
         Check(panel.Resolve(1920, 1080, 540, 546) == (320, 55), "Panel moved.");
+        CheckPanelBounds(panel);
         foreach (float width in new[] { 1280f, 1536f, 1920f, 2560f })
         {
             var a = indicator.Resolve(width, 720, 207, 58);
@@ -150,11 +232,208 @@ internal static class PanelFixture
 
     public const string Version = "0.9.0";
     public sealed record Report(bool StartupComplete, bool ReportOpen);
-    private static bool reportOpen;
-    /// <summary>Supplies a ready startup snapshot with a controllable report gate.</summary>
-    public static Report GetUiState() => new Report(true, reportOpen);
+    private static bool reportOpen, starting;
+    private static int gateReads;
+
+    /// <summary>Counts actual plugin requests for startup and report state.</summary>
+    public static Report GetUiState()
+    {
+        gateReads++;
+        return new Report(!starting, reportOpen);
+    }
+
+    private enum EndSample
+    {
+        Capture, Phases, BetweenUpdates, NoSampledRelease, Unfocused, Editing, Starting, Report, Prompt,
+        ModifiersHeld, MissingCtrl, MissingShift, ShiftLast, ConflictingLetters
+    }
+
+    /// <summary>Replays the original Windows sequence with saved keys and checks its clean-profile equivalent.</summary>
+    private static void CheckPhaseShortcut(EndSample sample, bool legacy = true)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var plugin = new Plugin(_ => null);
+        if (legacy)
+        {
+            plugin.Config.Bind("Controls", "BeginPhaseKey", "B", "");
+            plugin.Config.Bind("Controls", "EndPhaseKey", "E", "");
+            plugin.Config.Bind("Controls", "BookmarkKey", "M", "");
+        }
+        var mark = legacy ? Key.M : Key.V;
+        var end = legacy ? Key.E : Key.Quote;
+        Action Bind(string name) => typeof(Plugin).GetMethod(name, flags)!.CreateDelegate<Action>(plugin);
+        var tick = Bind("LateUpdate");
+        var keyboard = Keyboard.current;
+        var domain = Sounding.AppDomain.CurrentDomain;
+        var previous = (domain.KeelType, keyboard.Pressed, Application.Focused, reportOpen, starting, gateReads);
+        void Press(Key key, bool sampleRelease = true)
+        {
+            keyboard.Pressed = new(true, true, key);
+            tick();
+            keyboard.Pressed = default;
+            if (sampleRelease) tick();
+        }
+        void Click(ViewCommand command, Guid target)
+        {
+            NativeWindows.Last!.Click(command, target);
+            tick();
+        }
+
+        try
+        {
+            domain.KeelType = typeof(PanelFixture);
+            Application.Focused = true;
+            keyboard.Pressed = default;
+            reportOpen = starting = false;
+            Bind("OnEnable")();
+            tick();
+            var session = ((StartupSession)typeof(Plugin).GetField("session", flags)!.GetValue(plugin)!).Captures;
+            session.StartCapture(RecordingMode.Continuous);
+            Press(Key.H);
+            var windows = NativeWindows.Last!;
+            var id = session.CaptureId!.Value;
+            var history = session.History!;
+            Press(legacy ? Key.B : Key.Semicolon);
+            Press(mark);
+            if (sample == EndSample.Phases) Click(ViewCommand.PhasesTab, id);
+            Check(windows.panel?.Target == id && windows.PaintedPhase == (sample == EndSample.Phases ? "P0001" : null),
+                $"Unexpected panel binding before End for {sample}.");
+            Press(mark, sampleRelease: sample is not (EndSample.NoSampledRelease or EndSample.ModifiersHeld));
+            Check(history.Phases.Active?.Start.Id == "P0001" && history.Bookmarks.Count == 3 &&
+                history.Bookmarks.Newest.Reference == "M0003", $"Lost a command before End for {sample}.");
+            if (sample == EndSample.Prompt)
+            {
+                Click(ViewCommand.Cancel, id);
+                Check(windows.panel!.ConfirmationId != Guid.Empty, "Cancel did not open a prompt.");
+            }
+
+            // Count only the polls around E. Opening or dismissing a prompt has its own gate read.
+            int before = gateReads;
+            if (sample == EndSample.ModifiersHeld)
+            {
+                keyboard.Pressed = new(true, true);
+                tick();
+            }
+            Application.Focused = sample != EndSample.Unfocused;
+            windows.Editing = sample == EndSample.Editing;
+            starting = sample == EndSample.Starting;
+            reportOpen = sample == EndSample.Report;
+            keyboard.Pressed = sample switch
+            {
+                EndSample.MissingCtrl => new(false, true, end),
+                EndSample.MissingShift or EndSample.ShiftLast => new(true, false, end),
+                EndSample.ConflictingLetters => new(true, true, mark, end),
+                _ => new(true, true, end)
+            };
+            // A chord pressed and released between updates has no down sample.
+            if (sample != EndSample.BetweenUpdates) tick();
+            Application.Focused = true;
+            windows.Editing = starting = reportOpen = false;
+            // Completing a partial chord can create an edge. Dropping a conflicting letter cannot.
+            if (sample is EndSample.ShiftLast or EndSample.ConflictingLetters)
+            {
+                Check(gateReads == before, $"Incomplete or conflicting shortcut reached Keel for {sample}.");
+                keyboard.Pressed = new(true, true, end);
+            }
+            if (sample != EndSample.BetweenUpdates) tick();
+            keyboard.Pressed = default;
+            tick();
+            bool accepted = sample is EndSample.Capture or EndSample.Phases or EndSample.ModifiersHeld or EndSample.ShiftLast;
+            bool reachesKeel = accepted || sample is EndSample.Starting or EndSample.Report or EndSample.Prompt;
+            int reads = gateReads - before;
+            Check(reads == (reachesKeel ? 1 : 0), $"Unexpected Keel reads around End for {sample}: {reads}.");
+            if (sample == EndSample.Prompt) Click(ViewCommand.Dismiss, windows.panel!.ConfirmationId);
+
+            var phase = history.Phases[0];
+            Check(phase.Start.Id == "P0001" && phase.Start.Marker.Reference == "M0001" &&
+                phase.State == (accepted ? PhaseState.Completed : PhaseState.Active) &&
+                phase.End?.Reference == (accepted ? "M0004" : null) && history.Bookmarks.Count == (accepted ? 4 : 3) &&
+                windows.panel!.Text("Message") == (accepted ? "Ended P0001." : "Bookmark added."),
+                $"Unexpected phase boundary after {sample}.");
+            Press(mark);
+            Click(ViewCommand.Stop, id);
+            Check(session.Frozen?.LastSegment.CaptureId == id && history.Phases.Count == 1 &&
+                phase.State == (accepted ? PhaseState.Completed : PhaseState.Truncated) &&
+                phase.Cutoff == (accepted ? null : CaptureCompletion.Stopped) &&
+                history.Bookmarks.Newest.Label == (accepted ? "Bookmark 0005" : "Bookmark 0004"),
+                $"The next bookmark or Stop changed the End outcome for {sample}.");
+            Console.WriteLine($"  End {sample}, Keel reads {reads}, P0001 {phase.State}, End {phase.End?.Reference ?? "absent"}, " +
+                $"last bookmark {history.Bookmarks.Newest.Reference}.");
+        }
+        finally
+        {
+            Bind("OnDisable")();
+            (domain.KeelType, keyboard.Pressed, Application.Focused, reportOpen, starting, gateReads) = previous;
+        }
+    }
 
     private delegate bool ReadKey(out ViewCommand action);
+
+    /// <summary>Checks fresh, upgraded, disabled, and conflicting profiles without rewriting any saved key.</summary>
+    private static void CheckShortcutProfiles()
+    {
+        var names = new[] { "PanelFunctionKey", "ArmFunctionKey", "BookmarkKey", "BeginPhaseKey",
+            "EndPhaseKey", "StopKey", "DiscardKey" };
+        var commands = new[] { ViewCommand.Panel, ViewCommand.Arm, ViewCommand.Mark, ViewCommand.BeginPhase,
+            ViewCommand.EndPhase, ViewCommand.Stop, ViewCommand.Discard };
+        var defaults = new[] { Key.H, Key.U, Key.V, Key.Semicolon, Key.Quote, Key.Slash, Key.Backslash };
+        var old = new[] { Key.F9, Key.F8, Key.M, Key.B, Key.E, Key.S, Key.D };
+        var keyboard = Keyboard.current;
+        var previous = keyboard.Pressed;
+        try
+        {
+            CheckProfile(Array.Empty<string>(), defaults, 0);
+            CheckProfile(new[] { "9", "8", "m", "B", "e", "S", "D" }, old, 7);
+            CheckProfile(new[] { "12", "3", "None", "z", "Y", "", "F6" },
+                new[] { Key.F12, Key.F3, Key.None, Key.Z, Key.Y, Key.None, Key.F6 }, 5);
+            var config = new BepInEx.Configuration.ConfigFile();
+            config.Bind("Controls", "DiscardKey", "h", "");
+            var warnings = new List<string>();
+            var conflict = new ShortcutBindings(config, warnings.Add);
+            keyboard.Pressed = new(true, true, Key.H);
+            conflict.Read(keyboard, out bool blocked);
+            Check(blocked && warnings.Count == 1 && conflict.Hint(ViewCommand.Panel) == "Key conflict",
+                "A duplicate binding could discard or toggle.");
+            foreach (var invalid in new[] { "1", "0", "None", "", "Ctrl+B", "é", "F13", "LeftAlt", "A,B" })
+                Check(ShortcutBindings.Parse(invalid) == Key.None, $"Accepted {invalid}.");
+            Console.WriteLine("  Seven fresh shortcuts, saved numeric keys, overrides, warnings, and conflicts.");
+        }
+        finally { keyboard.Pressed = previous; }
+
+        void CheckProfile(string[] saved, Key[] expected, int warnings)
+        {
+            var config = new BepInEx.Configuration.ConfigFile();
+            for (int i = 0; i < saved.Length; i++) config.Bind("Controls", names[i], saved[i], "");
+            var messages = new List<string>();
+            var keys = new ShortcutBindings(config, messages.Add);
+            Check(messages.Count == warnings, "Unexpected overlap warnings.");
+            for (int i = 0; i < commands.Length; i++)
+            {
+                var key = expected[i];
+                var action = commands[i];
+                Check(keys.Hint(action) == (key == Key.None ? "Shortcut off" : "Ctrl+Shift+" + key),
+                    $"Mismatched hint for {action}.");
+                if (i < saved.Length)
+                    Check(config.Bind("Controls", names[i], "", "").Value == saved[i], "Changed a saved binding.");
+                keyboard.Pressed = new(true, true, key);
+                Check(keys.Read(keyboard, out bool duplicate) == (key == Key.None ? ViewCommand.None : action) &&
+                    !duplicate, $"Unexpected assignment for {action}.");
+                if (key == Key.None) continue;
+                foreach (var extra in new[] { Key.LeftAlt, Key.LeftMeta, Key.RightMeta })
+                {
+                    keyboard.Pressed = new(true, true, key, extra);
+                    keys.Read(keyboard, out bool blocked);
+                    Check(blocked, "An extra modifier dispatched a shortcut.");
+                }
+            }
+            if (saved.Length != 0) return;
+            foreach (var key in old.Concat(new[] { Key.K, Key.P, Key.G }))
+            {
+                keyboard.Pressed = new(true, true, key);
+                Check(keys.Read(keyboard, out _) == ViewCommand.None, "A game or mod chord reached Sounding.");
+            }
+        }
+    }
 
     /// <summary>Exercises configured, disabled, and conflicting phase keys through plugin input.</summary>
     private static void ConfiguredShortcuts()
@@ -171,7 +450,7 @@ internal static class PanelFixture
         }
         finally
         {
-            keyboard.HeldKey = Key.F1 + 7;
+            keyboard.HeldKey = Key.U;
             keyboard.ShortcutHeld = false;
             domain.KeelType = previous;
         }
@@ -197,7 +476,7 @@ internal static class PanelFixture
                     return (command == ViewCommand.None ? !pressed : pressed && actual == command) && !read(out _);
                 }
                 Check(Press(Key.B, ViewCommand.None) && Press(Key.E, ViewCommand.None) &&
-                    Press(key, expected) && Press(Key.M, ViewCommand.Mark), "Rebound, disabled, or duplicated keys leaked.");
+                    Press(key, expected) && Press(Key.V, ViewCommand.Mark), "Rebound, disabled, or duplicated keys leaked.");
             }
             finally
             {
@@ -218,7 +497,7 @@ internal static class PanelFixture
         var domain = Sounding.AppDomain.CurrentDomain;
         var previous = domain.KeelType;
         domain.KeelType = typeof(PanelFixture);
-        keyboard.HeldKey = Key.F1 + 8;
+        keyboard.HeldKey = Key.H;
         Message("OnEnable")();
         void Press()
         {
@@ -246,12 +525,34 @@ internal static class PanelFixture
         tick();
         Check(NativeWindows.Last == windows, "A panel click bypassed Keel.");
         reportOpen = false;
+        Application.Focused = false;
         windows.Click(ViewCommand.Panel, Guid.Empty);
         tick();
-        Check(NativeWindows.Last == null, "Hidden idle host retained.");
+        Application.Focused = true;
+        tick();
+        Check(NativeWindows.Last == windows, "A queued background click closed the panel or replayed on focus.");
+        keyboard.HeldKey = Key.V;
+        windows.Click(ViewCommand.Panel, Guid.Empty);
+        keyboard.ShortcutHeld = true;
+        tick();
+        Check(NativeWindows.Last == windows, "A queued click overrode a simultaneous shortcut.");
+        keyboard.ShortcutHeld = false;
+        tick();
+        keyboard.HeldKey = Key.H;
+        windows.Editing = true;
+        keyboard.ShortcutHeld = true;
+        tick();
+        Check(NativeWindows.Last == windows, "A shortcut bypassed an editor.");
+        windows.Editing = false;
+        keyboard.ShortcutHeld = false;
+        tick();
+        windows.Click(ViewCommand.Panel, Guid.Empty);
+        windows.Click(ViewCommand.Budget, Guid.Empty);
+        tick();
+        Check(NativeWindows.Last == null, "The second click displaced Hide or the hidden idle host was retained.");
         Message("OnDisable")();
         domain.KeelType = previous;
-        keyboard.HeldKey = Key.F1 + 7;
+        keyboard.HeldKey = Key.U;
     }
 
     /// <summary>Replays panel controls, selection, and export while checking recording and view identity.</summary>

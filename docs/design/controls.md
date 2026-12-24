@@ -113,7 +113,7 @@ An authorized Mark in Armed or Tail inserts one bookmark into the named capture.
 
 1. **Main window.** Establish a tabbed main window with Capture and a dedicated Phases tab in M2. Add tabs as their functions arrive, including Mods, Methods, Memory, Compare, and Options. Keep Phases inside the main window for v1. Preserve tab, selection, and investigation state through hiding, reopening, and Pop-Out transfers.
 2. **Manual controls.** Show recording identity, innermost phase, elapsed time, depth out of eight, capacity used out of 256, and the active hierarchy. Allow preparation of a label, suggested or custom category, and note before the action. Begin Phase opens a root or child. End Phase closes the innermost phase with an optional separate closing note. Add Bookmark inserts an ordinary bookmark. Clear label and note after successful Begin, retaining category. Use the shared recorder, validation, ownership, and applied timestamps. Explain disabled controls with tooltips.
-3. **Shortcuts.** Keep Ctrl+Shift+M for an ordinary bookmark. Default to Ctrl+Shift+B for Begin and Ctrl+Shift+E for End, subject to game and UI-mod conflict checks. Allow users to change or disable either new binding independently. Support panel-closed operation. Begin uses prepared information or generates a label such as `Phase 0003` when blank, without prompting. External Control still requires an explicit Begin label.
+3. **Shortcuts.** Keep Ctrl+Shift+V for an ordinary bookmark. Default to Ctrl+Shift+Semicolon for Begin and Ctrl+Shift+Quote for End, subject to game and UI-mod conflict checks. Allow users to change or disable any of the seven shipped bindings independently. Support panel-closed operation. Begin uses prepared information or generates a label such as `Phase 0003` when blank, without prompting. External Control still requires an explicit Begin label.
 4. **Review.** For frozen and reopened recordings, offer an expandable hierarchy, scope switch defaulting to Inclusive, opening and closing notes, and distinct completion, gap, and coverage indicators. Navigate to applicable retained frames, worst available frame, and bookmarks. Return to the whole capture explicitly. Carry the selected analysis interval into applicable tabs. Support search by phase ID, name, category, or note, plus category and completion filters as the review workflow matures.
 5. **Overlay.** Add the optional Show active phase setting, off by default. Show the innermost phase ID, name, elapsed duration, and depth in the live overlay only while a phase is active. Keep the recording indicator compact. Preserve click-through and the shared limit of four content refreshes per second.
 6. **External Control.** Allow observation of active phases, completed-phase review, statistics, bookmarks, filter and selection changes, and overlay preferences while an external controller owns the capture. Lock manual Begin, End, and bookmark actions, including shortcuts, until confirmed manual takeover. Use a lock icon and explanatory tooltip.
@@ -171,7 +171,7 @@ An authorized Mark in Armed or Tail inserts one bookmark into the named capture.
 2. **State handling.** Permit confirmed Discard in Frozen whether the final export is absent, failed, or successful. Prefer Finish for a saved capture with no outstanding edits. Reject Idle, suggest Cancel for Armed or Tail, report finalization in progress during Closing, and immediately reject Writing. Never queue a later release.
 3. **Scope.** Release in-memory measurements and abandon unsaved edits to annotations, phases, and bookmarks. Preserve published capture files, completed checkpoints, previously saved annotations, session identity and numbering, and persistent configuration. Discard never deletes saved recording files. No file deletion option.
 4. **Annotations.** Tailor the warning to publication and unsaved changes. The `--yes` option covers the frozen recording and its unsaved annotations. If pending annotation edits change between interactive confirmation and execution, invalidate confirmation and request a fresh decision.
-5. **Manual controls.** Keep Ctrl+Shift+D by default and allow changing or disabling it. Both the shortcut and the panel button must open the same confirmation dialog, including with the panel closed. The shortcut must never release data directly. Respect the manual input and ownership guards.
+5. **Manual controls.** Keep Ctrl+Shift+Backslash by default and allow changing or disabling it. Both the shortcut and the panel button must open the same confirmation dialog, including with the panel closed. The shortcut must never release data directly. Respect the manual input and ownership guards.
 6. **Cleanup and response.** Release resources, ownership, capture-specific names, selections, and temporary state. Keep the session name, identity, and numbering. Never reuse the discarded number. Acknowledge Idle after cleanup, identifying the discarded capture, export status, checkpoints preserved, unsaved annotations abandoned, and ownership release. Apply the 30-second response wait and exact replay protections.
 7. **Shared lifecycle.** All seven recording commands use the same recorder, ownership, identity, and replay rules. Start arms, Mark operates inside the recording, Freeze captures the tail without final export, Stop requests final publication, Finish releases a successfully saved capture, Cancel abandons an active recording, and Discard abandons a frozen recording.
 
@@ -182,13 +182,13 @@ An authorized Mark in Armed or Tail inserts one bookmark into the named capture.
 
 | Action | Approved default |
 |---|---|
-| Show or hide Sounding | Ctrl+Shift+F9 |
-| Arm | Ctrl+Shift+F8 |
-| Add bookmark | Ctrl+Shift+M |
-| Begin phase | Ctrl+Shift+B |
-| End phase | Ctrl+Shift+E |
+| Show or hide Sounding | Ctrl+Shift+H |
+| Arm | Ctrl+Shift+U |
+| Add bookmark | Ctrl+Shift+V |
+| Begin phase | Ctrl+Shift+Semicolon |
+| End phase | Ctrl+Shift+Quote |
 | Freeze | Unbound |
-| Stop immediately | Ctrl+Shift+S |
+| Stop immediately | Ctrl+Shift+Slash |
 | Finish | Unbound |
 | Cancel recording | Unbound |
-| Discard recording | Ctrl+Shift+D |
+| Discard recording | Ctrl+Shift+Backslash |

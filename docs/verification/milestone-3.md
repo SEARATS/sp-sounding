@@ -361,3 +361,343 @@ The original host input driver and Unity reported different hold durations. Two 
 **Proton overlay feedback p95 failed.** The baseline interval was 3.16920–3.17041 ms and the candidate interval was 5.79030–5.79211 ms. That gives 1.82636–1.82763×, or about 1.04 ms over the allowed limit. The candidate's second slowest press spent 4.39 ms before the observer received the event and another 1.40 ms before the rendered acknowledgement. Its slowest press was first use and took 6.05 ms, including 4.80 ms after receipt. Neither press coincided with a Sounding refresh or paint. Each command ran later on release. All 44 overlay presses showed feedback in the corresponding input frame. Usable overlay p95 was 366.80 → 367.10 ms. The records do not establish a cause.
 
 **Independent Proton confirmation.** Repeating the same two builds, package hashes, warm launches, and 22 cycles per arm gave 36 of 36 passes. Overlay feedback p95 was 2.84270–2.84371 → 2.39000–2.39101 ms (0.84045–0.84111×). Usable overlay p95 was 366.93 → 350.40 ms. Across both Proton pairs, all 88 overlay presses showed feedback in the input frame. The first excess did not repeat. The two series remain separate. On 19 December 2026 the maintainer approved a **one-time exception for Proton overlay feedback p95 on 0.3.13.1 in #117**. Retain the failed measurement alongside the confirmation. The 1.5× rule still applies to every other comparison, the #118 matrix, and future builds.
+
+## 3.3.1c · Integrated UI matrix
+
+[#118](https://github.com/SEARATS/sp-sounding/issues/118) · [Draft PR #210](https://github.com/SEARATS/sp-sounding/pull/210) · **0.3.14.1** · [Tested implementation 7f0ad91](https://github.com/SEARATS/sp-sounding/commit/7f0ad911b0788016292bcfc4e4d1ec240e88901e) based on `dcd25a282dc816790e2205e6f338c98f16eb1e77` · **Blocked**
+
+The game registered a temporary window host when paused. It could leave Sounding without the mission host after Resume. The repair reuses the loaded host attached to the mission without changing game registration. The offline build and six-file package completed with no warnings or errors. All 74 recorder and package groups passed. The controlled view check found four shared refreshes per second and zero warmed allocations. The tested Sounding.dll SHA-256 was `9e89c8d479a30ba095353fb812ec1c9ce838cd040c22c3dd6aeb2024c12f5ab3`.
+
+We compared direct Noesis 0.3.11.1 with the bundled candidate on Sea Power build 26712472, Windows x64 player, Keel 0.9.0, BepInEx 5.4.23.2, and HarmonyX 2.9.0. Seapower-Scripts.dll SHA-256 was `5e9d1a19fb48fefdc1647eeab028021085dc3f34d6151591ec2c6865503a8b44`. The guests ran Windows 11 build 26300 and Ubuntu 26.04.1 with GE-Proton11-16, WineD3D, and a game-specific Mesa 26.0.3 and LLVM 21 profile. Both used a 1920×1080 game display. The optional mods were Alternative Game Interface (AGI) 3.0.0 and R.A.T.S. Pop-Out Windows 2.1.0 with Rigging 1.0.1. "Neither" retains Sounding and Keel. The baseline includes the same optional mods as its candidate.
+
+### Startup
+
+Times are milliseconds of package work in the main menu, rounded to the nearest millisecond. Each arrow runs from baseline to candidate. Shared tests loaded the same external Controls 0.4.0 on each side. The 2× limit applies to those comparisons. Standalone tests measured the cost of introducing Controls. Each platform and mod combination also had one reverse load order check. Three pairs give a median. One pair is a [startup spot check](recording-checks.md#measuring-the-preview-ui).
+
+| Platform | UI mods | Pairs per condition | Shared cold | Shared warm | Standalone cold | Standalone warm | Largest shared ratio |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Windows | Neither | 3 | 3318 → 3428 | 3332 → 3486 | 96 → 3461 | 96 → 3485 | 1.047× |
+| Proton | Neither | 3 | 3605 → 3747 | 3508 → 3593 | 124 → 3631 | 124 → 3653 | 1.040× |
+| Windows | AGI | 3 | 3437 → 3480 | 3408 → 3506 | 104 → 3450 | 99 → 3439 | 1.029× |
+| Proton | AGI | 1 | 4022 → 3646 | 3574 → 3594 | 126 → 3557 | 126 → 3628 | 1.006× |
+| Windows | Pop-Out | 1 | 3329 → 3418 | 3647 → 3427 | 91 → 3436 | 101 → 3410 | 1.027× |
+| Proton | Pop-Out | 1 | 3678 → 3542 | 3641 → 3535 | 121 → 3535 | 137 → 3615 | 0.971× |
+| Windows | Both | 1 | 3421 → 3509 | 3597 → 3429 | 123 → 3477 | 105 → 3409 | 1.026× |
+| Proton | Both | 1 | 3624 → 3536 | 3481 → 3543 | 128 → 3699 | 112 → 3610 | 1.018× |
+
+### Responsiveness
+
+Each build and configuration had fresh calibration, a separate prime, and independent visual checks. We timed Unity input events through the first rendered frame showing feedback and the usable result. Display latency remains unmeasured. Each cycle supplied eight input events, nine scored actions, and one verified export. The two time columns show the largest upper bound across actions for each build in milliseconds. Ratios compare the same action and endpoint on both builds using unrounded times. The tables round upper bounds and ratios up.
+
+The 100 ms feedback target is advisory. For 22 cycles, the tail statistic is nearest-rank p95. The five-cycle runs are [smoke checks](recording-checks.md#measuring-the-preview-ui). Their maxima are diagnostic only. They leave p95 unqualified. The 1.5× median limit applies throughout. The #117 exception does not apply.
+
+| Platform | UI mods | Cycles per build | Tail | Feedback | Usable result | Largest median ratio | Largest tail ratio |
+|---|---|---:|---|---:|---:|---:|---:|
+| Windows | Neither | 22 | p95 | 23.51 → 26.97 | 368.01 → 384.95 | 1.206× | 1.265× |
+| Proton | Neither | 22 | p95 | 25.55 → 25.62 | 382.00 → 381.69 | 1.294× | 1.103× |
+| Windows | AGI | 22 | p95 | 33.33 → 41.83 | 399.81 → 399.82 | 1.001× | 1.260× |
+| Proton | AGI | 22 | p95 | 36.31 → 34.43 | 413.66 → 397.22 | 1.135× | 1.048× |
+| Windows | Pop-Out | 5 | max | 113.60 → 131.76 | 351.33 → 384.97 | 1.249× | 1.240× |
+| Proton | Pop-Out | 5 | max | 149.58 → 198.62 | 356.15 → 356.02 | 1.922× | 1.328× |
+| Windows | Both | 5 | max | 133.92 → 147.95 | 366.49 → 350.19 | 1.126× | 1.201× |
+| Proton | Both | 5 | max | 148.59 → 185.85 | 380.14 → 444.38 | 1.715× | 1.290× |
+
+All eight original pairs and the separate confirmation completed every measured action in under one second. In each five-cycle run, only the first measured panel opening crossed the advisory 100 ms feedback target on either build. All later feedback took under 33.24 ms. We retained every first opening. The observations isolate the delay to first use in these samples. Its cause remains open.
+
+**Proton with Pop-Out alone failed the row result median twice.** The first pair measured 164.70 → 316.46 ms (about 1.92×). Reversing the running order gave 131.52 → 249.75 ms (about 1.90×). In both series, all row presses showed feedback in their input frame, and all row results appeared one frame after the next eligible shared refresh. The median wait for that refresh moved from 47.70 to 182.63 ms and from 0.45 to 131.66 ms, respectively. This explains much of the observed difference. The measured ratios still fail. In the second pair the export result median also failed at 165.94 → 253.61 ms (about 1.53×). Maximum feedback for export and acceptance rose from about 2.06 to 4.06 ms. Those two observations do not establish a p95 regression. The two series remain separate.
+
+**Proton with both mods missed the export result median.** The median rose from 230.58 to 395.33 ms (1.715×). The ZIP was already published at a median of 111.44 → 109.39 ms. Acceptance appeared one frame after the first eligible refresh for all ten exports. The completed state also appeared then in all five baseline samples and two candidate samples. For those seven samples, publication preceded the first eligible refresh. The other three candidate ZIPs became available about 8–14 ms after it. Their completed state appeared 16 or 17 frames after that first refresh. Missing the refresh added a visible wait even though median publication time was similar. No second pair was run for this configuration within the time limit.
+
+### Mission and window checks
+
+At default scale, the candidate used Intro 01 and Intro 02 without saving. The checks covered readability, shortcuts with the game unfocused, Keel report and text input focus, moving and locking the overlay, individual title controls, resizing during review and export, and recovery across Pause, Resume, and mission changes. The cadence check sampled 480 consecutive focused Unity updates with one recording and three visible windows. Four shared refreshes per second is a ceiling. It does not promise a refresh exactly every 250 ms.
+
+| Configuration | Windows | Ubuntu under Proton |
+|---|---|---|
+| Neither | All three title controls worked. The mission host returned after Pause. 31 refresh intervals, 250.01–268.18 ms. | With the verified graphics profile, 51 intervals, 250.18–279.74 ms. The earlier stall and graphics initialization failure remain separate. |
+| AGI | Snapping, desktop recall, and click-through worked. 31 intervals, 250.00–268.91 ms. | The same placement checks worked. 49 intervals, 250.11–291.82 ms. |
+| Pop-Out | All three views transferred and returned on the single desktop. Closing the game with the panel floating released the controls once. 31 intervals, 250.00–267.36 ms. | The first transfer and return succeeded. The second attempt stalled. A fresh run recovered from display loss while recording and in review. The floating indicator X failed on the second output. 53 intervals, 251.52–398.22 ms. |
+| Both | AGI controlled the overlay. All three views transferred and returned. Review returned to the game with the same selected frame after changing missions. 31 intervals, 250.01–268.32 ms. | AGI recalled the overlay. Both display disconnects recovered the views. The indicator X again failed on the second output. Selection and layout survived the mission change and Resume. 81 intervals, 251.76–314.94 ms. |
+
+**Placement at 110%.** We restarted the player after saving a moved layout and seeding different native positions. On both platforms, Pop-Out restored the panel, AGI restored the overlay, and the indicator used its saved native position. The panel extended 19 pixels below the display, both at the menu and in the mission. In 0.3.14.1, [Sounding](../../src/Sounding/NativeWindows.cs) checked only the first 26 units of height for a managed window. Dragging the title up brought the bottom controls back into view. On Windows, the default Freeze on hitch mode caught a 133.8 ms frame during transfer. The panel returned to the game with the same selection. World View appeared dark during the scaled mission. On Proton, World View was visible, and the same recording continued through transfer and return in Continuous mode. The scaled close controls worked on the primary display.
+
+**Limitations to retain for [#64](https://github.com/SEARATS/sp-sounding/issues/64).** Windows had one display. The Ubuntu guest used a temporary 1280×720 output to the right of the primary. Physical displays and monitor loss on Windows remain unverified. On Proton, Pop-Out alone transferred all three views to the second output and returned them. We saw a changing graph and frame count. With both mods, the second output checks covered the recording indicator and review panel. We transferred the overlay on the game display. The game lost focus when the second output disconnected during recording. After reactivation the next bookmark worked. The second transfer stall left the game thread waiting in Wine and X11 while creating a layered window. The drawing thread was waiting in X11 error handling. The cause remains open. Dismissing the indicator worked on the game display and when floating on the single display. Its X highlighted without closing it on the second output. AGI kept a moved position after Escape, including on its own settings window. Windows also lost tactical map terrain after a mission change, including with recording idle and all Sounding windows closed. That observation does not isolate the cause.
+
+Earlier results stay separate. The previous Windows setup gave 34/36 comparisons and then 36/36 on confirmation. The original Proton startup and the separate N2 attempt both stalled. A later Windows mission exposed the stale host on 0.3.13.1. On the repaired build, Ubuntu stalled during mission loading, and an intermediate graphics profile failed to initialize before the verified profile ran. Restoring a guest never changes a failed result.
+
+**Decision.** The bundled UI misses the [original acceptance criteria](../design/later-milestones.md#preview-decision-for-bundled-controls). Keep #118 and [phase #94](https://github.com/SEARATS/sp-sounding/issues/94) open. No #52 clearance. Recheck the affected paths after a fix. If the blocker persists or the evidence remains insufficient, verify the direct Noesis fallback without Controls on the actual package before any preview.
+
+### Offline follow-up for 0.3.14.2
+
+[#118](https://github.com/SEARATS/sp-sounding/issues/118) · [Draft PR #210](https://github.com/SEARATS/sp-sounding/pull/210) · [Tested revision 509d787](https://github.com/SEARATS/sp-sounding/commit/509d7878834633f6e87358fc234bba65c2691d2a) · **Retail acceptance remains blocked.**
+
+The isolated Release build and six-file package had zero warnings and errors. Six generated XML documents parsed, and all 74 recorder and package groups passed. Sounding.dll SHA-256 was `13977776289476da0e5e7234ed0052409def69537ab731814f714bfb3afd55a6`. Rebuilding the preceding task head `75e36d6` reproduced the six files of 0.3.14.1 byte for byte.
+
+**Next bookmark and export.** The measured row was **Next bookmark**. The [clock fixture](../../tests/Sounding.Tests/CaptureViewsFixture.cs) put the command and ZIP publication one millisecond before, on, and one millisecond after a scheduled refresh. In the last case, 0.3.14.1 selected the bookmark at 351 ms and first offered a paint at 600 ms. Publication at 601 ms waited until 850 ms. On 0.3.14.2, the panel requested only the changed controls at 351 ms, at export acceptance at 560 ms, and at settlement at 601 ms. A coincident full paint absorbed the partial update. Each case had four shared data refreshes in one second and one submission despite a duplicate Export. The successful ZIP reopened with frame 2 selected. A failed write kept Finish unavailable. The separate warmed view loop allocated zero bytes with tiering disabled. These times describe the offline model. The original rendered-frame failures still stand.
+
+**Floating indicator and transfer.** The recorded X target was eight pixels from the top of the 720p window. Pop-Out 2.1.0 checks an eight-pixel resize band before forwarding a press. Hover alone cannot establish where the press went. The floating indicator now reserves 15 UI units above and to the right of the title controls, or ten pixels at the recorded scale. The [host fixture](../../tests/Sounding.Tests/WindowHostsFixture.cs) exercised the production item binding with substitute visuals through two round trips per view, 12 replacements, and 12,000 stable reads during one recording. The stalled visit logged three transfers, three returns, and three more transfers. Its native hang remains unexplained. The offline fixture left both guest checks open.
+
+**Placement.** The [panel fixture](../../tests/Sounding.Tests/PanelFixture.cs) retained the managed origin (492, 143) in UI units. The scrolling body fit at 830 units at 100% and 812 units at 110%. The calculated panel and bottom button edges at 110% were 1079.1 and 1062.6 pixels, respectively. The test also covered resize, the post-drag origin, and reuse of native preferences. A viewport smaller than the minimum 578 × 516 UI units can still show only part of the panel. The offline checks left the actual Noesis layout and footer visibility for the combined visit below.
+
+### Combined regression on 0.3.14.2
+
+[#118](https://github.com/SEARATS/sp-sounding/issues/118) · [Draft PR #210](https://github.com/SEARATS/sp-sounding/pull/210) · **Blocked.** The mission HUD obscured the restored footer on both platforms. The Proton Previous frame result exceeded the 1.5× median limit.
+
+We used the same isolated six-file package from [509d787](https://github.com/SEARATS/sp-sounding/commit/509d7878834633f6e87358fc234bba65c2691d2a) on Windows 11 and then Ubuntu 26.04.1 with GE-Proton11-16. Sounding.dll SHA-256 was `13977776289476da0e5e7234ed0052409def69537ab731814f714bfb3afd55a6`. Both visits used Sea Power 26712472 at 1920 × 1080 with Keel 0.9.0, Controls 0.4.0, AGI 3.0.0, Rigging 1.0.1, and Pop-Out 2.1.0 together.
+
+**Restored placement.** In Intro 01, we saved the panel at (492, 143) at 100% and restarted at 110%. Pop-Out restored the panel at (541.2, 157.3) px, and AGI restored the overlay. The panel ended at 1079.1 px and the buttons at 1062.6 px. The entire footer was visible in the menu. In mission, hovering over Move displays showed the aircraft ordnance tooltip even after activating the title. We left the obscured target unclicked. Dragging up exposed the buttons, and Move displays worked there.
+
+On both systems, the body scrolled independently of the footer, and the locked overlay passed clicks through to Flight Deck. Resizing to 1600 × 900 and back, then transferring and returning the panel once, kept one instance, the capture ID, and the selected frame (2,390 on Windows and 1,013 on Proton). With three visible views, all shared intervals across 480 focused updates per platform were at least 250 ms. All four functional launches exited normally and released the controls once each. The Windows 100% run logged D3D11 allocation failures and a texture exception in the map rendering path. Its cause remains open.
+
+**Proton indicator.** On a temporary 1280 × 720 output to the right, the pointer was at (160, 58) over the highlighted X. Noesis received one down. One CloseIndicator action reached the queue, dispatched with focus, passed the Ready gate, and applied to the active capture. The floating host emptied, the indicator was absent from both hosts, and the same recording advanced. We removed the guest output only after verifying dismissal.
+
+**Proton responsiveness.** Direct Noesis 0.3.11.1 and the candidate each had fresh calibration, a separate prime, and five [matched cycles](recording-checks.md#measuring-the-preview-ui). We checked rendered frames independently and compared unrounded bounds. The table shows rounded median upper bounds in milliseconds from the Unity input event.
+
+| Observation | Direct | Candidate |
+|---|---:|---:|
+| Next bookmark on Phases | 298.55 | 129.17 |
+| Previous frame on Capture | 162.47 | 295.81 |
+| Visible export acceptance | 297.08 | 130.37 |
+| ZIP publication | 111.08 | 109.34 |
+| Rendered export completion | 297.08 | 245.75 |
+
+The lower bound for Previous frame was 1.8207×, above the 1.5× limit. The other 17 feedback and result medians passed. Only the first panel opening exceeded the 100 ms feedback advisory (164.27 and 180.86 ms). All results arrived within one second. All 60 measured host holds reached 95 ms. The shortest host holds were 95.43 and 95.20 ms, respectively. Unity recorded two shorter holds on direct (80.59 ms for Hide and 82.62 ms for Next bookmark). Both samples counted. Direct made 247 full refreshes and the candidate made 245. The candidate also made three bookmark and nine export feedback paints. All ten closed ZIPs matched their captures and passed independent checks. No rendered completion preceded publication.
+
+Maxima are diagnostic. Display latency, p95, and startup remain unqualified for this build. The earlier failures, the Pop-Out-only transfer hang, and the [preview decision](../design/later-milestones.md#preview-decision-for-bundled-controls) remain open. This pass covered neither Pop-Out alone nor recovery. No #117 exception or #52 clearance applies.
+
+### Offline control and footer checks on 0.3.14.3
+
+[#118](https://github.com/SEARATS/sp-sounding/issues/118) · [Draft PR #210](https://github.com/SEARATS/sp-sounding/pull/210) · **Offline results.** The [combined failures on 0.3.14.2](#combined-regression-on-03142) stand. The [later retest](#combined-retest-on-03143) covers the same candidate.
+
+The isolated six-file package came from [7ca046b](https://github.com/SEARATS/sp-sounding/commit/7ca046b17d89a6bada1a8b8c0e2d69c317166017) on [fd80a33](https://github.com/SEARATS/sp-sounding/commit/fd80a33df2091a53d3387a2a419e017ddafd3e72). Sounding.dll SHA-256 `86589a98a31198062f1c8b095547969ac555fcbf2e7aa9ebdc7130b24fa4d45c`. The .NET 10.0.402 Release build and PackageWorkshop completed without warnings or errors. Six XML documents parsed. The Windows CLI reported 0.3.14.3. The package check inspected the Windows and Linux x64 formats. Linux execution remains unverified.
+
+**Mission HUD.** The installed build 26712472 layout puts the bottom strip in MainGameView's DisplayAreaGrid. BackgroundRectangle spans all six columns in a 32-unit row. The home panel maps the loaded, visible strip into its own coordinates, checks horizontal overlap, and leaves two layout units of clearance. The [placement fixture](../../tests/Sounding.Tests/PanelFixture.cs) retained the managed origin (492, 143). At 1920 × 1080 and 110%, the projected HUD top was 1044.8 px. The old 1062.6 px button bottom passed the screen check while intersecting the HUD. The new projected panel and button bottoms were 1041.7 and 1025.2 px. The 100% button bottom stayed at 984 px. We also exercised a changed or absent strip, smaller viewports, a lower drag, and return. The fixtures left actual hit ownership, scrolling, and transfer to the guest checks.
+
+**Control feedback.** The [interaction fixture](../../tests/Sounding.Tests/FeedbackFixture.cs) drives production control renderers on simulated surfaces. On a 1 kHz clock with a shared refresh at 350 ms, Previous showed frame 2 and its corresponding details at 349, 350, and 351 ms in separate trials. The first and third needed one partial paint each. The middle used the full paint alone. Rapid navigation followed by Export reopened at frame 1 with one submission. The bookmark and publication boundary tests retained four shared updates per second on both 0.3.14.2 and 0.3.14.3. The warmed view checks allocated zero bytes with tiering disabled. Across 10,000 paired searches the new lookup read 130,000 memory entries and 100,000 merged marker entries with zero managed bytes. These counts exclude formatting and native rendering.
+
+The fixtures also checked live pin release and rollover, cached pages and targets, scope invalidation, budget changes without graph writes, shortcuts, typed edits, annotation settlement, prompts, and stale attachments. New bindings, live indexes, timers, plots, and statistics keep the shared schedule. See the [architecture](../design/architecture-overview.md) and [reproduction steps](../building.md#check-the-capture-view-model).
+
+**Test correction.** The initial full run stopped after 59 passing groups. The heartbeat fixture injected Dismiss before the shortcut-opened Discard prompt had attached. The capture remained frozen. [45587e0](https://github.com/SEARATS/sp-sounding/commit/45587e0944ee19a30e0d0bf80ce43f26ed019818) changes only that fixture. It checks refusal of unattached input, waits for the painted prompt and capture, and verifies dismissal and stale confirmation separately. All 74 recorder and package groups passed against the same six files. Offline checks establish neither rendered timing nor game pacing.
+
+### Combined retest on 0.3.14.3
+
+[#118](https://github.com/SEARATS/sp-sounding/issues/118) · [Draft PR #210](https://github.com/SEARATS/sp-sounding/pull/210) · **Blocked.** The [six-file build](#offline-control-and-footer-checks-on-03143) from [7ca046b](https://github.com/SEARATS/sp-sounding/commit/7ca046b17d89a6bada1a8b8c0e2d69c317166017) passed the focused footer and Previous frame checks. Both guests used Sounding.dll SHA-256 `86589a98a31198062f1c8b095547969ac555fcbf2e7aa9ebdc7130b24fa4d45c`. The [0.3.14.2 failures](#combined-regression-on-03142) stand separately.
+
+**Scope.** Windows 11 first, then Ubuntu 26.04.1 under GE-Proton11-16 with the game-specific Mesa 26.0.3 and LLVM 21 profile. Both ran the Windows x64 player on build 26712472 with Keel 0.9.0, AGI 3.0.0, Rigging 1.0.1, and Pop-Out 2.1.0 at 1920 × 1080. The candidate bundled Controls 0.4.0. The [matrix setup](#331c--integrated-ui-matrix) identifies the loader, game scripts, and original comparison. Only the combined configuration ran. All ten player launches exited normally with one Keel release each. Protected files, the original Cloud preference after client restart, guest display topology, and the game graphics profile were verified. Both guests shut down normally.
+
+**Mission footer and controls.** In Intro 01 at 100%, each footer button visibly responded to hover. The Windows 100% bounds probe hit an ambiguous property. Images and basic state cover that run. A typed public getter in the test observer supplied bounds from the planned Windows 110% restart onward. The game package stayed unchanged.
+
+At 110% both guests retained the saved (541.2, 157.3) px origin. The panel bottom moved from 1079.1 px in the menu to 1041.7 px in mission. The three buttons ended at 1025.2 px, 19.6 px above the HUD. Center and two opposite edge hovers on each button reached the intended control without a HUD hover. Budget went 60 → 120 → 30 → 60 FPS. Move displays worked after return. Reset was hover-only. Scrolling moved Previous by 52.8 px with the footer fixed. Placement intercepted a Flight Deck click, and locking the overlay let it through.
+
+One transfer and return per guest, a drag, and a 1600 × 900 resize and return kept one panel on one host with the same capture and selected frame (Windows 3,056 and Proton 2,232). The single Proton secondary X press reached the correct capture through the Ready gate, removed one indicator, and left recording active. Across 480 focused updates per guest with all three views visible, the shortest shared refresh intervals were 250.1186 ms on Windows and 250.1486 ms on Proton.
+
+Both guests dismissed Discard, selected a phase, changed scope, and jumped from M0002 to Capture. Previous, Next, Previous, and Export took frames 2,602 → 2,601 on Windows and 1,340 → 1,339 on Proton. Independent ZIP and annotation checks matched both selections, capture IDs, and saved notes. On Proton, Next, Slowest, Latest, and Previous showed frames 6,629, 3,149, 6,629, and 6,628 with matching details on the 100% capture. A pending note survived a page switch, Original and Annotated showed the correct text after save, and Finish returned to Idle.
+
+**Proton action timing.** Fresh [calibration and independent visual checks](recording-checks.md#measuring-the-preview-ui), separate primes, and five measured cycles per build compared direct Noesis 0.3.11.1 with 0.3.14.3. All 200 measured input edges per build counted, including first use. Each cell gives the median upper time bound in ms from Unity input, rounded for display. All 18 unrounded comparisons met 1.5× with uncertainty. The largest upper ratio was 1.105004× or less for the overlay result.
+
+| Action | Direct feedback | Candidate feedback | Direct result | Candidate result |
+|---|---:|---:|---:|---:|
+| Open | 32.45 | 32.26 | 32.45 | 32.26 |
+| Hide | 31.28 | 30.89 | 131.60 | 130.89 |
+| Tab | 30.56 | 31.12 | 180.51 | 131.12 |
+| Type | 15.90 | 15.66 | 15.90 | 15.66 |
+| Overlay | 30.89 | 31.12 | 314.50 | 347.52 |
+| Next bookmark | 30.77 | 30.89 | 320.43 | 130.91 |
+| Previous frame | 30.40 | 31.08 | 246.62 | 131.10 |
+| Export acceptance | 30.48 | 30.89 | 346.89 | 130.88 |
+| Export completion | 30.48 | 30.89 | 347.08 | 147.84 |
+
+Previous updated the selected frame and details in the command frame on all five candidate attempts. The usable result appeared on the next recorded render, before the next full refresh. Each of the ten ZIPs reopened with the correct capture, penultimate frame, CRC, and eight content hashes. No observed completion preceded publication. The median upper bound for the file move was 108.47 ms on direct and 110.19 ms on the candidate. All results were under 415 ms. No long-running progress case occurred. Only Open exceeded the advisory 100 ms feedback threshold, peaking at 149.26 and 220.26 ms. Maxima are diagnostic. All 60 host holds met 95 ms. Unity measured three shorter holds, including the candidate's last Previous at 87.03 ms. All counted.
+
+**Cadence uncertainty.** Direct had 244 full passes and the candidate had 245 plus 64 targeted updates. The strict observer entry check flagged one 249.9909 ms gap. Entry and return bracket the [clock read](../../src/Sounding/CaptureViews.cs). The sample separation lies between 249.9873 and 250.0114 ms, so the exact gap remains unverified. Every five consecutive full passes spanned at least 1000.1474 ms on direct and 1009.6619 ms on the candidate, including uncertainty. Neither recorded a fifth full pass in one second.
+
+**Still open.** Windows logged D3D11 texture creation failures at both scales and a null texture exception at 100%. See the [full log counts](#offline-review-of-the-end-shortcut). In the 110% Windows export, P0001 was truncated without an end marker after the driver requested Ctrl+Shift+E. Both guests retained B and E in the archived configuration. Exact input receipt and focus at the key edge were unobserved. Proton completed P0001 with Phases visible and an additional 750 ms before End. The two paths differ. Preserve both results without attributing a cause. The Pop-Out-only Wine/X11 hang, earlier matrix failures, untested controls, and missing comparisons remain open. This pass supplies no Windows timing, p95, startup, pacing, or display-presentation qualification. The original limits, including 2× for shared startup, still apply. No #117 exception, fallback decision, or #52 clearance follows.
+
+### Offline review of the End shortcut
+
+[#118](https://github.com/SEARATS/sp-sounding/issues/118) · [Draft PR #210](https://github.com/SEARATS/sp-sounding/pull/210) · **Blocked.** Reviewed [821bd62](https://github.com/SEARATS/sp-sounding/commit/821bd623d579748858d3f6322f65349495c3811d) with the fixture additions below. All six [0.3.14.3 files](#offline-control-and-footer-checks-on-03143) matched all five staging manifests. No product change or new retail run.
+
+**Windows, both mods, 110%.** The driver requested B, M, M, and E with Ctrl+Shift on Capture. It specified a 150 ms hold and a 620 ms pause between chords. The log timestamps each batch before dispatch. Snapshots after each batch showed focus and no Sounding edit. The End image still showed “Bookmark added.” The recording contains a 704.444 ms interval at frame 2,818, from 311.5781 to 1016.0221 ms after M0003. A whole press could fit between input polls. Neither the actual E transitions nor the polls are timestamped in this trace.
+
+The [shortcut](../../src/Sounding/Plugin.cs) samples current key state in LateUpdate. The [gate](../../src/Sounding/InvestigationControls.cs) requires a fresh, unambiguous chord, application focus, and no active Sounding editor. Keel must report Ready. A prompt blocks the command. Keyboard End takes the innermost active phase. The button binds to its painted target. The [recorder](../../src/Sounding/CaptureSession.cs) creates a bookmark on success. [Stop](../design/controls.md#19--unfinished-phases-interrupted-recordings-and-phase-retention) closes an open phase at cutoff without inventing a marker.
+
+Both final ZIPs passed strict validation and reopened with their saved selections. Each contained one P0001. Frame numbers on markers identify the latest recorded frame.
+
+| Archived sequence | Start, then ordinary bookmarks | End and subsequent bookmark | Reopened selection |
+|---|---|---|---:|
+| Windows on Capture | M0001 at 2,552, M0002 at 2,602, and M0003 at 2,798 | No explicit End. The next Mark created M0004 at 2,986. Stop truncated P0001 at tick 4,698,329,200. | 2,601 |
+| Proton on Phases with 750 ms extra before E | M0001 at 1,309, M0002 at 1,340, and M0003 at 1,490 | M0004 completed P0001 at 1,548. The next Mark created M0005 at 2,155. | 1,339 |
+
+**Binding overlap.** Both saved game profiles assign Left Ctrl+Left Shift+E to formation EMCON and Left Ctrl+Left Shift+S to formation surface search radar. Shift+M is a Formation Manager binding. That window appeared between both pairs of images. The archives cannot establish which game commands ran, modifier sides, focus at the edge, or why Windows lacked an End. The different Proton sequence cannot isolate any one variable.
+
+**Offline checks.** The [panel fixture](../../tests/Sounding.Tests/PanelFixture.cs) drove B, M, M, E, and M through the plugin with simulated keyboard, focus, editing, and Keel state. Both tabs completed at M0004 on a sampled, eligible E. A press between polls, no sampled release after M, lost focus, editing, startup, report ownership, and a prompt each left the phase active until Stop. All seven produced the same missing End and ordinary M0004. These are possible paths. The [model fixture](../../tests/Sounding.Tests/InvestigationControlsFixture.cs) separately checks held and conflicting chords, prepared text, stale clicks, and hidden-panel use.
+
+**Refresh.** The unchanged entry check still fails on candidate frames 2,305 and 2,320. The [10 MHz fixture](../../tests/Sounding.Tests/CaptureViewsFixture.cs) rejected sample gaps of 2,499,909 and 2,499,999 ticks and admitted both views once at 2,500,000. The [retail brackets](#combined-retest-on-03143) straddle the boundary. Seven adjacent pairs on direct and six on the candidate have lower bounds below 250 ms. Only one entry gap fell below it. The rolling counts stand independently. A direct trace of the stored shared tick would resolve the measurement ambiguity on a future run.
+
+**Windows log correction.** The earlier filter counted lines matching `Exception|^Error`. It missed D3D11 failures at **both** scales. Each original 100% player log had one null texture exception with MapGeometryLayer on the stack. Neither 110% log contained that exception. The table counts individual `8007000e` texture creation failure lines once per launch.
+
+| Combined build | 100% | 110% |
+|---|---:|---:|
+| 0.3.14.2 | 8 | 18 |
+| 0.3.14.3 | 17 | 2 |
+
+The 0.3.14.3 110% log names a 2400 × 2400 staging texture and a 4096 × 4096 RenderTexture. These lines lack timestamps. Host commit pressure, the earlier terrain and World View observations, the hitch, and the missed End remain separate. Keep the [original matrix and #64 limitations](#mission-and-window-checks), [0.3.14.2 failures](#combined-regression-on-03142), [focused confirmations](#combined-retest-on-03143), and [preview criteria](../design/later-milestones.md#preview-decision-for-bundled-controls) separate. No #52 clearance.
+
+### Independent modifier and gate checks
+
+[#118](https://github.com/SEARATS/sp-sounding/issues/118) · [Draft PR #210](https://github.com/SEARATS/sp-sounding/pull/210) · **Blocked.** Extended the [nine cases at 91c9d80](https://github.com/SEARATS/sp-sounding/commit/91c9d80de3076abf44abd8b9969f6dbad3a27394) with five simulated key sequences. The [test keyboard](../../tests/Sounding.Tests/StartupTestHost.cs) now supplies Ctrl, Shift, and two letters independently. The [panel fixture](../../tests/Sounding.Tests/PanelFixture.cs) counts the plugin's own Keel reads during the End attempt, excluding prompt setup and dismissal. All 14 cases passed in Release. No change to the runtime, bindings, or tested 0.3.14.3 package.
+
+| Simulated samples around E | Keel reads per case | Observed result |
+|---|---:|---|
+| Eligible on Capture or Phases, a sample of just Ctrl+Shift between M and E, or Shift joining Ctrl+E | 1 | End at M0004, then ordinary M0005 |
+| Entire press between updates, no sampled release after M, lost focus, active editor, missing Ctrl, missing Shift, or simultaneous M and E followed by E alone with modifiers | 0 | Ordinary M0004, then truncation at Stop |
+| Startup pending, Keel report open, or a Sounding prompt | 1 | Ordinary M0004, then truncation at Stop |
+
+**Limits of the archives.** Both [final recordings](#offline-review-of-the-end-shortcut) retained all bookmarks. Their only frame discontinuity preceded frame 1. Both 480-update focus series ended before Begin. The later snapshots cannot establish focus, modifier state, or gate reads at E. Ten different simulated paths yielded the Windows marker sequence. The separate Proton success used a different tab and delay.
+
+**Host and guest observations.** Host event 2004 recorded 232.21 MiB of free commit 257.23 seconds before the Windows M and E batch and 252.27 MiB 82.50 seconds after it. Neither sample measures the key edge. The guest's process samples around frame 2,818 were 1,154.43 ms apart. Private bytes rose by 52.67 MiB, and the graphics memory counter was unavailable. These observations do not establish paging, a graphics memory limit, or the cause of the hitch, texture failures, or missed End.
+
+### Focused Windows observations on 0.3.14.3
+
+[#118](https://github.com/SEARATS/sp-sounding/issues/118) · [Draft PR #210](https://github.com/SEARATS/sp-sounding/pull/210) · **Blocked.** The unchanged six-file [7ca046b package](https://github.com/SEARATS/sp-sounding/commit/7ca046b17d89a6bada1a8b8c0e2d69c317166017) ran with both mods on Windows at 1920 × 1080 in Intro 01. Sounding.dll SHA-256 `86589a98a31198062f1c8b095547969ac555fcbf2e7aa9ebdc7130b24fa4d45c`. External diagnostics accompanied the [ea1b944 checkout](https://github.com/SEARATS/sp-sounding/commit/ea1b9442f12bb54f58d554a42a8957e74e1d2548). An earlier launch stopped at the briefing before entering the playable mission. Exclude it from the following two mission runs.
+
+**End completed, and game commands also ran.** On the 110% Capture tab in Continuous mode, the driver sent Ctrl+Shift with B and M, then M and E, then M followed by a click on Stop now. It requested 150 ms holds and 620 ms pauses within batches. Batch starts were 8.84 and 8.77 seconds apart here, versus 4.13 and 3.82 seconds [previously](#offline-review-of-the-end-shortcut). Each letter was down for ten polls. On Unity frame 22,966 the device reported left Ctrl, left Shift, and E. The latch accepted End with focus, no editing, and no competing Sounding chord. Keel returned Ready. The panel had no prompt, owned the capture, and targeted P0001.
+
+| Input | Recorder frame | Applied marker | Game method entered before the Sounding poll in the same Unity frame |
+|---|---:|---|---|
+| B | 2,309 | M0001 began P0001 | None of the four observed |
+| M | 2,358 | M0002 | `ToggleFormationManagerWindow` |
+| M | 2,838 | M0003 | `ToggleFormationManagerWindow` |
+| E | 2,887 | M0004 completed P0001 | `ToggleEmcon` |
+| M | 3,364 | M0005 | `ToggleFormationManagerWindow` |
+
+Formation Manager appeared. Method entry alone cannot establish the resulting sensor state. The [shortcut conflict check](../design/controls.md) remains open. The [original filename](../../src/Sounding.Client/RecordingPart.cs#L149-L152) was required for strict validation. A renamed copy failed with identical bytes. The closed ZIP matched the five manual marker IDs, ticks, frames, and capture ID. Strict validation passed, and original review reopened P0001 as Completed with 578 of 578 frames. ZIP SHA-256 `f97bfdc8ab4b356930e7b2a93c430ad08889ed78fabddcff656ef721b363f7fd`. This instrumented success leaves the earlier Windows truncation unexplained. Keep the different Proton sequence separate.
+
+**Shared refresh clock.** The diagnostic read the stored [lastRefresh](../../src/Sounding/CaptureViews.cs#L40-L55) after each accepted update at 10 MHz. It matched full paints separately from targeted feedback. An offline controlled clock produced a 249.9909 ms synthetic entry gap with exactly 250 ms between stored ticks. The model rejected actual 249.9909 and 249.9999 ms gaps. Keep the quarter-second gate and the original Proton entry assertion failure. Windows cannot supply the missing historical ticks.
+
+| Scale | Full updates and matching paints | Shortest stored gap | Shortest span of five | D3D11 creation failures with 8007000e | World View in the mission |
+|---|---:|---:|---:|---:|---|
+| 100% | 53 | 250.0198 ms | 1,016.9674 ms | 12 | Ship and water visible |
+| 110% | 271 | 250.0123 ms | 1,001.2119 ms | 16 | Blank below the scale through export |
+
+The 110% trace recorded seven targeted updates separately. An overlapping 480-update sample with three visible views had 30 intervals of 250.0311–267.4516 ms. These functional samples are independent of the matched timing series and provide no presentation measurement.
+
+**Layout.** Budget, Move, and Reset received hover with no HUD hover at either scale. Footer clearance before dragging was 152.0 and 19.6 px respectively. No Reset activation. The 110% panel retained its origin at (541.2, 157.3) px. The overlay appeared at (1441.0, 367.4) px versus (1346.4, 314.6) previously. This run moved the panel and applied the six saved coordinates between launches. It omitted the earlier overlay drag, so the placement histories differ.
+
+**Rendering remains blocked.** Both maps showed terrain. Across ten 110% captures the same 228 × 155 area of the half-size World View image contained a single color. The earlier 110% mission image contained 730 colors there. The complete logs also showed a separate 100% shader resource view failure (80070057) and no null texture exception at either scale. Samples during the two runs showed at least 64.93 GiB of host and 9.43 GiB of guest commit headroom. No new host exhaustion warning appeared. The guest graphics budget was unavailable. Log length samples only bound when lines became visible. The failing resource owner, cause, and relationship to the blank view remain unresolved.
+
+### Focused shortcut and refresh checks on 0.3.14.4
+
+[#118](https://github.com/SEARATS/sp-sounding/issues/118) · [Draft PR #210](https://github.com/SEARATS/sp-sounding/pull/210) · [Tested implementation dfe9024](https://github.com/SEARATS/sp-sounding/commit/dfe9024fb407d9e90b83723c7c419b5a40a41e33) · **Blocked**
+
+The working tree at `a3390d0` plus the changes committed as `dfe9024` produced Sounding.dll SHA-256 `8dd85bb848c20e297102a66473f15f3865c4a227ba87c3306e5686bef6b29f95`. All 230 build inputs matched after normalizing five embedded XAML files to LF. The build, six-file package, 74 offline groups, nine focused reruns, and controlled view check passed. A separate BepInEx check saved and reopened five temporary profiles with all seven values intact. Fresh, legacy, explicit, rearranged, and disabled profiles gave 0, 4, 7, 0, and 0 overlap warnings respectively. Recovery coverage here is offline only.
+
+An earlier 0.3.14.3 fixture run failed the combined Save and Finish assertion for a newer draft. Six panel repeats and a full rerun passed. We split the assertion to distinguish capture retention, draft state, and message text. The cause remains unknown. The first 0.3.14.4 focused wrapper also split a command argument and printed usage. The focused results above used one argument per switch.
+
+**Input.** Sea Power can recognize a binding before Sounding polls, including a pair with another modifier held. Filtering in Sounding after that point cannot undo an action. Intercepting the game's input could suppress an independent command. We changed the seven [defaults](../guides/user-guide.md#keyboard-reference), preserved saved choices, and added warnings. We screened the physical keys against the installed game bindings, Keel, AGI, and Pop-Out. Local rebinding and keyboard layouts still need consideration.
+
+All three launches used the same six files, Sea Power build 26712472 (scripts SHA-256 `5e9d1a19fb48fefdc1647eeab028021085dc3f34d6151591ec2c6865503a8b44`), Keel **0.9.1**, Controls 0.4.0, Rigging 1.0.1, AGI 3.0.0, and Pop-Out 2.1.0. Each player exited normally and released Sounding controls once. The temporary diagnostic assemblies were outside the package. Keel had updated since the earlier 0.9.0 checks.
+
+| Focused check at 1920 × 1080 | Result |
+| --- | --- |
+| Windows 100%, Red Sea Breakout | Stop froze the capture. Declining Discard preserved frame 20,384 after moving the panel. Reset locked the displays, retained the managed overlay origin, and allowed a Flight Deck click through. The input observer reached its time bound with one fault. Use the saved UI observations for this check. |
+| Windows 110%, same mission | After matched drags, managed panel and overlay origins scaled from (492, 143) and (1224, 286) to (541.2, 157.3) and (1346.4, 314.6). The footer cleared the HUD by 19.6 px, with hover on Budget, Move, and Reset and no HUD hover. At 100% the initial clearance was 152 px. |
+| Windows phase and export at 110% | One End chord completed P0001 at M0004, frame 1,131. M0005 at frame 1,608 was an ordinary bookmark. Previous selected frame 1,675, matching the export. Strict validation and original review passed. ZIP SHA-256 `8ea9ee6bf29070b304702eefb24c8e5b2b6c907beac7f22c7bf211d254707890`. |
+| Ubuntu 26.04.1, GE-Proton11-16, WineD3D, Mesa 26.0.3, main menu | One panel-to-overlay transition, no transfer. At 10 MHz the stored ticks moved from 964,191,026 to 966,852,699 across the transition (266.1673 ms). All 100 full updates matched paint records on one model. The minimum stored gap was 250.0054 ms, the minimum entry gap was 250.0053 ms, and the shortest five-update span was 1,000.3662 ms. |
+
+The Windows phase trace paired 160 shared updates with 160 paint records, kept eight targeted updates separate, and had a 250.0096 ms minimum stored gap. The sequence recorded 36 successful host key calls. The initial whole-trace check rejected five FollowCamRotation key-downs. The game binds that input to Mouse0. All five matched distinct panel clicks outside the chords. Two mouse-only clicks reproduced two entries and two keyboard-only toggles reproduced none. The separate keyboard check found no unexpected game action or monitored Formation Manager, EMCON, or radar dispatch on the chords. Camera motion and independent game-only commands were not measured. The earlier Windows truncation, separate Proton completion, and older shortcut conflict remain distinct. The historical 249.9909 ms Proton entry failure stands. Its stored ticks remain unknown. The 250 ms limit is unchanged.
+
+**Rendering remains blocked.** The same unobscured 138 × 155 region in the half-size Windows captures had one RGB565 value across nine 100% samples and 474–476 values across eleven 110% samples showing a ship. The previous monitored run showed the opposite result. Full player logs recorded 10 and 8 D3D11 allocation failures respectively. The two bounded graphics traces closed with 539 and 266 records, zero drops, and zero observer faults. They reported successful AGI four-sample RGBA8 targets (768 × 412 and 845 × 453), successful map geometry targets, and no observed Pop-Out target requests. The failing log entries specified one sample. Unity reported 16,453,632 and 19,904,820 bytes for the two AGI textures. The observers saw release and recreation of the 100% geometry targets during resizing. They stopped before scene teardown. The callbacks missed the errors and the guest graphics budget was unavailable. The failing allocation owner and the cause of the blank view remain unresolved.
+
+The original configurations, graphics settings, protected files, and Steam inventories were verified before shutdown. Both guests shut down normally. This was an instrumented functional check. It adds no matched performance qualification or display-presentation measurement. Keep the prior failures, separate smoke confirmations, Wine/X11 stall, and missing comparison, compatibility, and recovery checks open. No #117 exception applies. [The remaining gates](planned-tests.md) still block #118 and #52. Local records are in `artifacts/task-118-focused-20261223/report.md` and `artifacts/task-118-retail-20261223/`.
+
+### Windows World View comparison on 0.3.14.4
+
+[#118](https://github.com/SEARATS/sp-sounding/issues/118) · [Draft PR #210](https://github.com/SEARATS/sp-sounding/pull/210) · [Tested implementation dfe9024](https://github.com/SEARATS/sp-sounding/commit/dfe9024fb407d9e90b83723c7c419b5a40a41e33) · **Blocked**
+
+**World View can fail without Sounding. Whether loading Sounding makes it worse remains open.** Each row represents one fresh start of Red Sea Breakout on Windows 11 Pro 10.0.26300.10251 at 1920 × 1080, with the same software versions as the [focused checks](#focused-shortcut-and-refresh-checks-on-03144). Keel 0.9.1, Rigging 1.0.1, AGI 3.0.0, and Pop-Out 2.1.0 stayed installed. The game settings matched after excluding scale and the mod list. The absent control excluded Sounding and its bundled Controls. Idle and recording used the same six files and Sounding.dll SHA-256 `8dd85bb848c20e297102a66473f15f3865c4a227ba87c3306e5686bef6b29f95`. We checked the assembly inventory at the menu, during the mission, and after returning. The package rerun passed 74 offline groups. Each loaded player released the controls once. Both absent players recorded zero releases. All exited normally. The final inventory matched all protected files and 315 Steam entries, Cloud was up to date after restarting the client, and both guests were off.
+
+After pausing, we checked the initial Yorktown view and sampled at 34, 52, and 70 seconds. Idle windows stayed closed. While recording, the panel stayed open and the overlay was hidden, shown, and hidden again. Each row had the same World View outcome across all four images. Counts cover the entire Player log, including work outside the observation interval. The format 27 column counts only single-sample failures at full World View size within the allocation total.
+
+| Scale | Sounding | World View | 8007000e | Format 27 | 80070057 | Null resolve warnings | Peak private MiB during observation |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 100% | Absent | Visible | 0 | 0 | 0 | 0 | 4,353.3 |
+| 100% | Idle | Blank | 26 | 3 | 1 | 23,016 | 4,453.6 |
+| 100% | Recording | Visible | 5 | 0 | 1 | 0 | 4,471.3 |
+| 110% | Absent | Blank | 19 | 1 | 0 | 0 | 4,384.3 |
+| 110% | Idle | Blank | 24 | 3 | 0 | 0 | 4,620.7 |
+| 110% | Recording | Blank | 29 | 4 | 0 | 29,800 | 4,467.5 |
+
+- **World View.** In these six starts and the four earlier observations, every blank view coincided with a full-size format 27 failure. No visible view did. AGI shared one four-sample target between its camera, displayed texture, and brush at 768 × 412 or 845 × 453. Unity reported R8G8B8A8_UNorm and 16,453,632 or 19,904,820 bytes respectively. These sizes do not establish residency. The observer recorded creation and release, and camera callbacks continued without missing frames. Sampled full-size Amplify temporaries used a different managed format. The failing single-sample native request has no timestamp or handle tying it to a particular pass. Successful callbacks do not establish valid pixels.
+- **Other rendering failures.** The common terrain crop matched in all 24 images. A separate map strip at 100% lost detail in both loaded runs. At 110% the windows covered that strip. A null native texture pointer in the map geometry layer occurred once absent at 110% and once idle at 100%. The 2400 × 2400 allocation and shader resource view failures occurred in both loaded 100% runs. Only idle 100% and recording 110% logged repeated null resolves. In each, the total equaled four times the camera frame count. This ratio does not identify the caller.
+- **Resource use.** Peak private memory rose in all four loaded observations. Two adapters matched the device IDs. Both returned equal per-process readings throughout each sample window. Local usage peaked between 6,959 and 7,022 MiB against a 23,557 MiB budget. We could reproduce ambiguity in adapter selection. The earlier failed query, missing process GPU counters, and allocation-time headroom remain unresolved. Fixed launch order, additional input tracing in the recording runs, and one start per condition preclude a frequency estimate or a finding of no material worsening.
+- **Sounding.** On fresh layouts the panel cleared the HUD by 137 and 42.7 px. Both runs recorded Begin, Mark, and End, completed P0001 at M0003, stopped, selected the previous frame, and exported. Strict validation and original review passed. Each full trace failed on five FollowCamRotation downs aligned with the five panel clicks. Both separate keyboard checks passed. Camera movement remains unverified.
+
+| Scale | Full updates and matching paints | Minimum stored gap | End frame | Selected and exported frame | ZIP SHA-256 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 100% | 328 | 250.0026 ms | 3,549 | 3,597 | `f18f5c4ca4dbe8ab00a097ea8e442867b2d34ccb0ef179fe2748564c769c499d` |
+| 110% | 325 | 250.0116 ms | 3,520 | 3,568 | `5f9f71618f16e68a769578b94f790ee4ce24f4d858b6e3aa650a47360c0268cf` |
+
+**Loader limitations.** BepInEx 5.4.23.2 reported a Unity log writer failure once at line 1 in every launch, before Keel or Sounding loaded. Pop-Out reported the unavailable Task Force hull pricing patch once in each launch, including both controls, with the same two missing-field warnings. We accept these diagnostics as upstream limitations for this comparison. They reproduced independently, showed no increase, and left full Player logs and Sounding’s tested operations verifiable. Campaign pricing itself was outside this test. Keel’s What’s New card labeled the bundle Sounding 0.4.0 on the first loaded start. Its detailed report and assembly inventory distinguished Controls 0.4.0 from Sounding 0.3.14.4. Keep the card discrepancy open.
+
+The 250 ms limit stands. Preserve the 249.9909 ms entry failure with unknown stored ticks and the separate Proton stored-tick pass. This visit did not test Proton, transfer, recovery, or matched performance. The rendering failures and Wine/X11 stall remain unattributed. The [remaining gates](planned-tests.md) still block #118 and #52. Local evidence is in `artifacts/task-118-world-20261223-1328/report.md` and `artifacts/task-118-win-abc-20261223-1328/`.
+
+### Reverse Windows rendering comparison on 0.3.14.4
+
+[#118](https://github.com/SEARATS/sp-sounding/issues/118) · [Draft PR #210](https://github.com/SEARATS/sp-sounding/pull/210) · [Implementation dfe9024](https://github.com/SEARATS/sp-sounding/commit/dfe9024fb407d9e90b83723c7c419b5a40a41e33) · **Blocked**
+
+The 100% control reproduced blank World View, lost regional map detail, the 2400 × 2400 texture and shader view failure, and persistent null resolves without Sounding or Controls. The 110% idle run had a different failure in the map renderer and a higher warning rate. We cannot rule out material worsening by Sounding.
+
+We used the [previous comparison](#windows-world-view-comparison-on-03144) as the reference for each row. All six Windows attempts used the same game build, loader, mods, diagnostic observer, and corresponding starting INI bytes. The six-file package was unchanged. Sounding.dll SHA-256 was `8dd85bb848c20e297102a66473f15f3865c4a227ba87c3306e5686bef6b29f95`. Keel, Rigging, AGI, and Pop-Out stayed present. In Red Sea Breakout at 1920 × 1080, we paused the initial Yorktown view 15.00–15.02 seconds after Play and checked the initial scene and samples at 34, 52, and 70 seconds. Each row kept its initial World View outcome throughout.
+
+| Attempt | Scale | Sounding | World View | 8007000e | Full-size format 27, one sample | 80070057 | Null resolves / camera frames | Peak private MiB |
+| ---: | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 100% | Recording | Visible | 0 | 0 | 0 | 0 / 7,271 | 4,412.6 |
+| 2 | 100% | Idle | Visible | 0 | 0 | 0 | 0 / 6,500 | 4,575.9 |
+| 3 | 100% | Absent | Blank | 33 | 4 | 1 | 25,652 / 6,413 | 4,381.4 |
+| 4 | 110% | Recording | Visible | 0 | 0 | 0 | 0 / 7,200 | 4,437.1 |
+| 5 | 110% | Idle | Blank | 73 | 6 | 1 | 38,808 / 6,468 | 4,452.0 |
+| 6 | 110% | Absent | Visible | 10 | 0 | 0 | 0 / 6,443 | 4,417.0 |
+
+**Decision after attempt 3.** The 100% loaded runs retained the 29-color regional strip. The absent strip was a single pale color. The earlier order had shown the opposite pattern. No repeatable loaded-only loss or deterioration on activation emerged. The written review supported continuing to distinguish warning severity and map content at 110%, where all previous views were blank and the strip was covered. Both recording runs kept one advancing capture through overlay hidden → shown → hidden and stopped normally. Idle stayed closed. We omitted the prior phase, selection, export, and shortcut exercises. All six players exited normally with one controls release when loaded and zero when absent.
+
+**Maps and warnings.** Upper terrain matched throughout. After the timed interval, moving only Unit Status exposed a 38 × 34 regional patch. At 110%, recording and absent matched at 70 colors. Idle showed one dark color. This observation leaves the covered interval open. The idle camera and display targets agreed, but the AGI brush reference stayed zero in all 128 active-target samples. The original brush check failed. The Noesis pointer exception came through `RenderedLayer.ReplaceTexture`. The absent exception came through `MapGeometryLayer.ReplaceTexture` with a visible ship and detailed post-move map. Keep these paths separate.
+
+The two nonzero full-log ratios were four and six resolves per observed camera frame. In the common image windows, sampled log growth gave approximately 3.97 and 5.95 per matching opaque callback. File offsets placed all new allocation errors in the logs before the first scene images. Buffering, unknown native handles, and the absence of per-request timestamps prevent assigning a caller or failure time. Both DXGI matches agreed within each sample window. Process GPU counters remained unavailable. The maximum camera callback intervals were longer while recording, with different instrumentation and post-observation work. These observations do not measure presentation latency or establish a pacing regression.
+
+**Disposition.** Keep rendering severity, native ownership, and the Keel 0.4.0 change card open. The detailed report and assemblies confirmed Sounding 0.3.14.4 and Controls 0.4.0. Only the previously accepted loader diagnostics retain their limited disposition. Two ordered observations per condition cannot exclude intermittent contributions. No Proton visit, transfer, recovery, or timing qualification. The [remaining checks](planned-tests.md) still block #118, phase [#94](https://github.com/SEARATS/sp-sounding/issues/94), and #52. Private evidence is in `artifacts/task-118-reverse-20261223-1516/report.md` and `artifacts/task-118-win-cba-20261223-1516/`.
+
+### Stage A offline rendering analysis
+
+[#118](https://github.com/SEARATS/sp-sounding/issues/118) · [Draft PR #210](https://github.com/SEARATS/sp-sounding/pull/210) · [Tested implementation](https://github.com/SEARATS/sp-sounding/commit/dfe9024fb407d9e90b83723c7c419b5a40a41e33) · [Stage tracker](planned-tests.md#windows-rendering-investigation-for-118)
+
+**Stage A complete. Rendering remains blocked.** Rechecked the unchanged six-file 0.3.14.4 package at evidence head `611aba6`. Sounding.dll SHA-256 was `8dd85bb848c20e297102a66473f15f3865c4a227ba87c3306e5686bef6b29f95`. The package suite passed 74 checks, and nine focused invocations passed separately. This was an offline review of retained Windows observations. Neither guest ran.
+
+**World View.** We checked the complete Player logs against the same ship and terrain regions. In each visit, a blank ship region coincided with at least one single-sample format 27 allocation failure at the World View dimensions. Every visible ship region lacked that exact failure. Format 27 failures at other sizes also occurred with a visible ship. The table lists counts per player in the order shown. The older visits have one retained comparison image per player. The two orders on 0.3.14.4 have four primary images per player.
+
+| Windows evidence | Conditions | Full-size format 27 failures | Blank conditions |
+| --- | --- | --- | --- |
+| Monitored 0.3.14.3 | 100%, 110% | 0, 3 | 110% |
+| Focused 0.3.14.4 | 100%, 110% | 1, 0 | 100% |
+| [First order](#windows-world-view-comparison-on-03144) at 100% | Absent, idle, recording | 0, 3, 0 | Idle |
+| First order at 110% | Absent, idle, recording | 1, 3, 4 | All three |
+| [Reverse order](#reverse-windows-rendering-comparison-on-03144) at 100% | Recording, idle, absent | 0, 0, 4 | Absent |
+| Reverse order at 110% | Recording, idle, absent | 0, 6, 0 | Idle |
+
+The 768 × 412 and 845 × 453 failures reached the logs before the initial images in the two ordered comparisons. The observed AGI camera and display shared a four-sample texture. The single-sample failures lack a native resource ID and caller. The association cannot establish which allocation failed, its exact time, or why. The reverse 110% absent run showed the ship despite zero reported bytes for subsequent full-size Amplify temporary textures. That reading alone cannot identify a blank view.
+
+**Two paths to check separately.** AGI assigns `_rtBrushOf` after constructing a Noesis texture source and brush. A caught draw error can lead to a transparent draw. Debug tracing was off, so a zero sampled reference cannot identify the branch. Separately, the game layers `RenderedLayer` and `MapGeometryLayer` store the incoming texture reference before wrapping it. A failed wrap can leave that reference in place. A later draw without a resize can skip replacement when the reference matches. The saved traces cannot tell whether that happened. The reverse 110% idle exception reached `RenderedLayer`. The other three map exceptions in the two orders reached `MapGeometryLayer`.
+
+**Sounding and Controls.** Startup checks the running Controls release and performs catalog discovery before manual recording. The idle path returns before constructing a panel when the windows are closed and recording is inactive. The inspected Sounding and Controls assemblies contained no direct render target allocation matching these failures. Startup work and indirect rendering through the game and UI remain possible contributors. Keep the four- and six-resolve cases separate. No new upstream acceptance, timing exception, or retail clearance.
+
+**Private observer 0.1.7.** The separate diagnostic build passed offline checks for 28 observation points, 56 missing or extra site cases, bounded output, and synthetic trace handling. It observes existing pointer results without issuing additional native pointer queries. Live binding, observer overhead, and the failure mechanism remain unverified. Private evidence and reproduction commands are in `artifacts/task-118-stage-a-20261223-1704/report.md`.
+
+### Stage B offline rehearsal
+
+[#118](https://github.com/SEARATS/sp-sounding/issues/118) · [Draft PR #210](https://github.com/SEARATS/sp-sounding/pull/210) · [Stage tracker](planned-tests.md#windows-rendering-investigation-for-118) · [Tested implementation](https://github.com/SEARATS/sp-sounding/commit/dfe9024fb407d9e90b83723c7c419b5a40a41e33)
+
+**No new retail evidence.** At [evidence head b34d401](https://github.com/SEARATS/sp-sounding/commit/b34d40171fb33eb89b7cffdbff6f4ac33f2f7c7b), all six 0.3.14.4 package files matched. Sounding.dll SHA-256 was `8dd85bb848c20e297102a66473f15f3865c4a227ba87c3306e5686bef6b29f95`. The separate observer 0.1.7 matched its recorded hash and passed the 28 site checks and 56 drift controls.
+
+The first offline package run stopped with “Unable to remove the file to be replaced” between the checkpoint reader and recording outcome pass markers. The cause remains open. Three separate `--recovery` invocations passed, including the recording outcome checks. A separate full run passed 74 groups, and nine focused invocations passed. Retain the original failure separately.
+
+The in-memory rehearsal checked ordered staging, review after each request, and normal return after zero, one, or two requests. It rejected 61 invalid cases. The probe and inventory checks rejected 24 more. Retained 110% images and logs reproduced the [reverse comparison](#reverse-windows-rendering-comparison-on-03144) measurements for idle and absent players separately. Synthetic traces distinguished a textured submission, a catch followed by transparency, and separate failures to publish live map and geometry textures. Neither guest ran. Actual observation coverage, interference, rendering severity, and all outstanding acceptance checks remain open. Private evidence is in `artifacts/task-118-stage-b-prep-20261223-1740/report.md`.

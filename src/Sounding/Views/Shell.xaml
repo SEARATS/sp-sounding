@@ -7,16 +7,17 @@
     Keep a dedicated presenter for the title controls used by Alternative Game Interface.
   Design considerations
     Opacity keeps those controls constructed when a locked display passes clicks through.
+    The floating indicator reserves the top and right resize edges with the window's padding.
 -->
 <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  xmlns:game="clr-namespace:SeapowerUI" TargetType="{x:Type game:Window}">
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="26"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <Grid Height="26" Background="#F2323437">
+        <Grid Background="#F2323437">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -30,7 +31,8 @@
                     </ControlTemplate>
                 </Thumb.Template>
             </Thumb>
-            <ContentPresenter x:Name="TitleButtons" Grid.Column="1" Content="{TemplateBinding Header}"
+            <ContentPresenter x:Name="TitleButtons" Grid.Column="1" Height="26" Margin="{TemplateBinding Padding}"
+                              Content="{TemplateBinding Header}"
                               ContentTemplate="{TemplateBinding ButtonsTemplate}"/>
         </Grid>
         <ContentPresenter Grid.Row="1" Content="{TemplateBinding Content}"/>
