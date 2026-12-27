@@ -100,22 +100,35 @@ internal static class OfflineReview
         int budget = 60;
         foreach (string action in actions)
         {
-            if (action is "mods" or "frame-mods")
+            if (action is "mods" or "frame-mods" or "calls" or "frame-calls")
             {
                 if (recovery.Final?.Ranking is not { } source)
                 {
                     Console.WriteLine("No retained method evidence in this recording.");
                     continue;
                 }
-                if (action == "frame-mods" && !review.SelectedFrame.HasValue) return 2;
+                if ((action is "frame-mods" or "frame-calls") && !review.SelectedFrame.HasValue) return 2;
                 var main = Inspect(-1);
                 foreach (var lane in main.Workers.Keys) Inspect(lane);
                 ModRanking Inspect(int lane)
                 {
                     var ranking = new ModRanking(source, recovery.Final.Frames, review.RankingSlices(), lane,
-                        action == "frame-mods" ? review.SelectedFrame : null);
+                        action is "frame-mods" or "frame-calls" ? review.SelectedFrame : null);
                     Console.WriteLine($"{(lane < 0 ? "Main" : $"Worker {lane}")} · {ranking.Frames} retained frames · " +
                         $"{ranking.Excluded} excluded · gap {ranking.Gap} · partial {ranking.Partial}");
+                    if (action is "calls" or "frame-calls")
+                    {
+                        var tree = ranking.Calls();
+                        Console.WriteLine("Call tree · " + tree.Status);
+                        foreach (var node in tree.Paths)
+                        {
+                            Console.WriteLine($"{node.Trail} · {node.Title}\n{node.Describe(review.Frequency)}");
+                            if (node.Parent != null && node.Overlaps != 0)
+                                Console.WriteLine($"Callers of {node.Binding.Name} · Callees of {node.Parent.Binding.Name}");
+                        }
+                        if (!tree.Paths.Any()) Console.WriteLine("No retained paths.");
+                        return ranking;
+                    }
                     ranking.Measure(ranking.Mods.SelectMany(mod => mod.Methods).ToArray(), review.Frequency);
                     foreach (var row in ModRanking.Sort(ranking.Mods, RankOrder.Self))
                     {

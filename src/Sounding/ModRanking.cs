@@ -37,7 +37,8 @@ namespace Sounding
         internal double? PerFrame => Gap || Frames == 0 || Instrumented == 0 ? (double?)null : Self / (double)Frames;
         internal string Label => Method?.Name ?? (Group == ProbeRevision.Shared ? "Shared" :
             Group == ProbeRevision.Unknown ? "Unresolved" : Group);
-        internal string Id => $"{Revision.Revision}/{Group}";
+        internal string Id => Method == null ? $"{Revision.Revision}/{Group}" :
+            $"{Revision.Revision}/{Method.Key.Module:N}/{Method.Key.Token:x8}";
 
         /// <summary>Creates one owner row or one installed or failed definition under that owner.</summary>
         internal RankRow(ProbeRevision revision, string group, int eligible, ProbeMethod? method = null, RankRow? mod = null)
