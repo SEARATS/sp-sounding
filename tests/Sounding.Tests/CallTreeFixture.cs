@@ -19,6 +19,7 @@ internal static class CallTreeFixture
     {
         foreach (var format in new[] { CaptureFormat.Uncompressed, CaptureFormat.Compressed }) RoundTrip(format);
         Boundaries();
+        DistinctPaths();
     }
 
     /// <summary>Provides an installed body without a discovered owner.</summary>
@@ -60,6 +61,8 @@ internal static class CallTreeFixture
             session.StartProbed([a, b, shared, third, unknown], ProbeFixture.Empty);
             void Beat() => sampling!.Heartbeat(FrameBoundary.PlayerLoopStart, false);
             Beat();
+            Check(session.MarkPhase(null, session.CaptureId!.Value, PhaseAction.Begin, null, "Paths", "General",
+                null, out _, out _) == null, "Begin phase.");
             Call(a, () =>
             {
                 now++;
@@ -90,6 +93,8 @@ internal static class CallTreeFixture
                 now++;
             });
             Beat();
+            Check(session.MarkPhase(null, session.CaptureId.Value, PhaseAction.End, "P0001", null, null,
+                null, out _, out _) == null, "End phase.");
             Check(now == 122, "Unexpected fixture clock.");
             var panel = new CapturePanel();
             var tab = panel.Ranking;
@@ -135,7 +140,32 @@ internal static class CallTreeFixture
                 "Frozen paths differ.");
             Paint();
             Check(tab.Result == frozen && tab.Result.Calls() == frozen.Calls(), "Repeated frozen reduction.");
-            var file = CaptureReader.Open(Save(session, root));
+            Click(ViewCommand.SelectPhase, "P0001");
+            Click(ViewCommand.Scope);
+            Click(ViewCommand.Latest);
+            Paint();
+            Click(ViewCommand.RankFrame);
+            Paint();
+            Click(ViewCommand.RankLane);
+            Paint();
+            Click(ViewCommand.CallTree);
+            Paint();
+            Check(tab.Paths.Single() is { Self: 2, Parent: null }, "Pinned worker frame.");
+            Expand(0);
+            string workerPath = tab.Focus!.Identity;
+            Click(ViewCommand.Callers);
+            Click(ViewCommand.RankBack);
+            Paint();
+            Check(tab.Focus?.Identity == workerPath && tab.Lane == 1 && tab.Result?.Frame == 2 &&
+                panel.Review is { Phase: 1, Exclusive: true, SelectedFrame: 2 } &&
+                tab.CallStatus!.Contains("P0001 · Exclusive · frame 2 · Worker 1"), "Back changed selection.");
+            var saved = Save(session, root);
+            var file = CaptureReader.Open(saved);
+            var scope = OfflineReview.Open(RecordingRecovery.Open(saved));
+            Check(scope.Inspect(ViewCommand.SelectPhase, "P0001") && scope.Inspect(ViewCommand.Scope) &&
+                scope.Inspect(ViewCommand.Latest), "Reopen worker scope.");
+            var branch = new ModRanking(file.Ranking!, file.Frames, scope.RankingSlices(), 1, scope.SelectedFrame);
+            Check(branch.Calls().Paths.Single().Identity == workerPath && branch.Frame == 2, "Reopened worker changed.");
             var reopened = new ModRanking(file.Ranking!, file.Frames, [(100, 122)]);
             Check(CheckPaths(reopened, file.Ranking!, file.Frames) == live, "Reopened paths differ.");
             Console.WriteLine($"PASS {format} live, frozen, reopened · A 2/12/7, B 1/5/4, recursion 1/5/2, third 1/3/3, " +
@@ -176,6 +206,41 @@ internal static class CallTreeFixture
         Check(worker.Paths.Single() is { Parent: null, MissingParent: 0, Self: 2 } && worker.Thread != tree.Thread,
             "Worker stitched into the main tree.");
         return string.Join("\n", tree.Paths.Select(n => n.Identity + n.Title + n.Describe(1000)));
+    }
+
+    /// <summary>Measures a high number of distinct ordered paths separately from repeated calls to a single body.</summary>
+    private static void DistinctPaths()
+    {
+        var segment = new CaptureSegment(Guid.NewGuid(), Guid.NewGuid(), 1, 1, 0);
+        var frames = new HistoryRing<FrameRecord>(1);
+        frames.Append(new FrameRecord(segment, 1, 0, 10000, false, default, default));
+        var module = Guid.NewGuid();
+        var definitions = Enumerable.Range(1, 100).Select(i => new ProbeMethod((module, 0x06000000 + i), 1, $"M{i}")).ToArray();
+        var revision = new ProbeRevision(1, false, new() { [ProbeRevision.Unknown] = 100 }, definitions, null);
+        var entries = new List<Invocation>();
+        long tick = 0;
+        foreach (var caller in definitions)
+        {
+            int parent = entries.Count + 1;
+            entries.Add(new Invocation((segment.CaptureId, 1, 1, 0, parent), 0, caller, tick, tick + 100, 100, false, false));
+            foreach (var callee in definitions)
+            {
+                entries.Add(new Invocation((segment.CaptureId, 1, 1, 0, entries.Count + 1), parent, callee,
+                    tick, tick + 1, 0, false, false));
+                tick++;
+            }
+        }
+        var source = new ProbeEvidence(segment.CaptureId, 1, 1, [revision], () => entries, () => false);
+        var rank = new ModRanking(source, frames, [(0, tick)]);
+        Check(!rank.HasCallTree, "Eager path indexing.");
+        long stamp = Stopwatch.GetTimestamp();
+        long bytes = GC.GetAllocatedBytesForCurrentThread();
+        var tree = rank.Calls();
+        bytes = GC.GetAllocatedBytesForCurrentThread() - bytes;
+        var elapsed = Stopwatch.GetElapsedTime(stamp);
+        Check(tree.Count == 10100 && tree.Paths.Sum(p => p.Self) == tick && bytes < 5000000 &&
+            tree.Rows(CallView.Callers, tree.Paths.First().Row).Count() == 100, "Distinct path count, cost, or allocation.");
+        Console.WriteLine($"PASS 10,100 distinct nodes · {bytes} index bytes · {elapsed.TotalMilliseconds:0.000} ms");
     }
 
     /// <summary>Separates historical evidence across a revision and tests overwritten, pending, and clipped calls.</summary>
