@@ -770,6 +770,26 @@ On Windows and Ubuntu/Proton, use the same six files. At the menu after discover
 3. In a new capture, issue 262,145 zero-tick leaves, recurse to depth 65, and hold a worker call open through Stop. Expect 66 overwrites, one depth drop, and one truncated worker. Check the surviving populations and missing reasons against the [recorded results](verification/milestone-3.md#34e--method-timing-distributions-and-coverage).
 4. Compare each scope live, frozen, and reopened. Recompute from the original entries and phase boundaries, verify all ten digests per recording, and keep the frame denominator separate. This tests the [method calculations](design/later-milestones.md#167--method-and-caller-analysis). Measure game pacing separately with matched workloads.
 
+## Check measured call paths
+
+Run the [call tree fixture](../tests/Sounding.Tests/CallTreeFixture.cs) against a Release build. Repeat validation and review for both final captures from each rig. `calls` prints ordered paths and the two endpoints of each directed edge for each measured thread. Use `frame-calls` after selecting a retained frame. As with `mods`, a phase ID and `exclusive` can narrow the selection.
+
+```powershell
+dotnet run --project tests/Sounding.Tests -c Release --no-build -- --call-tree
+dotnet run --project tests/Sounding.Tests -c Release --no-build -- --validate $final --strict
+dotnet run --project tests/Sounding.Tests -c Release --no-build -- --review $final calls slowest frame-calls
+```
+
+Check [navigation](guides/user-guide.md#trace-a-call-across-mods), repeated entries on one path, worker separation, disjoint intervals, owner changes, and missing evidence. Offline, compare both directory and ZIP finals. Reopen a 3.4a ranking with no numeric floor and a 3.4e recording with overwritten entries. Files without the ranking originals must continue to report no retained method evidence.
+
+On Windows and Ubuntu/Proton, use one six-file package and a separate diagnostic with three registered entries. After startup discovery, arm five non-inlined bodies in Continuous mode on a 1 kHz session clock. Use actual Harmony hooks and two registrations for the shared helper. Leave an intermediate call unprobed. Keep the fifth body outside catalog discovery.
+
+1. From tick 100 to 115, A spends 1 ms before calling the helper through the intermediary. The helper takes 8 ms, including 5 ms in a recursive call with a 3 ms leaf in C. A calls the helper again for 4 ms, then spends 2 ms before returning. End the frame.
+2. From 115 to 122, B calls the helper for 5 ms with 1 ms on either side. Inside the helper, run C for 2 ms on another thread, join it, and run the unresolved body for 1 ms. End the frame. Expect 22 ms of observed self on the main lane and 2 ms on the worker.
+3. Expand the A branch, follow Callees to the recursive level, return with Back, and inspect Callers. Compare each incoming edge with the corresponding outgoing row. Expect two helper entries from A at 12 ms inclusive and 7 ms self, one from B at 5 and 4, and a separate recursive edge at 5 and 2.
+4. In a fresh capture, run A with one 3 ms helper, then issue 262,143 zero-tick leaves. The 262,144 retained entries should omit only A. Check the missing parent, surviving cost, and absence of an invented caller.
+5. Compare live, frozen, and reopened rows, verify all ten original digests per ZIP, and recompute the edge counts and timings from the CSV by thread, lane, and sequence. [§167](design/later-milestones.md#167--method-and-caller-analysis) defines the measurement limits.
+
 ## Check a focused next-run preset
 
 Run the [offline fixture](../tests/Sounding.Tests/BroadDiscoveryFixture.cs) from a Release build.

@@ -905,3 +905,41 @@ A separate test plugin used real Harmony hooks and a controlled 1 kHz session cl
 | Proton · loss | 0.00018984375 | `8667214a6ce4826ed747f52a8cf8dae21fd500825170c35c9f1f93a9895da949` |
 
 **Cost and limits.** Relative to 0.3.15.2, explicit arm added 32 managed bytes to 18,955,296. Both runs allocated zero in 10,000 warmed callback pairs and 4,117,168 reducing 11,000 entries. Ranking alone over 10,000 entries took 1.703 ms and 9,512 bytes previously and 1.679 ms and 9,552 bytes here. The hidden tab ran zero reductions. With method distributions, the 10,000-call fixture took 3.087 ms and 15,856 warm bytes. At 262,144 retained calls after wrap, the focused and suite observations took 81.941 and 50.853 ms with 16,240 warm bytes. These calling-thread allocations exclude reused buffers. A full refresh can stall the UI. [#189](https://github.com/SEARATS/sp-sounding/issues/189) retains large-history qualification with #63 and #64. The controlled tests measure calculation accuracy. Physical input, presentation, mission pacing, blind investigation, and maximum-instrumentation writes remain outside this result. [#52](https://github.com/SEARATS/sp-sounding/issues/52) remains uncleared.
+
+## 3.4f · Measured call paths
+
+[#186](https://github.com/SEARATS/sp-sounding/issues/186) · [PR #214](https://github.com/SEARATS/sp-sounding/pull/214) · [Reproduction](../building.md#check-measured-call-paths) · [Register](planned-tests.md#method-and-caller-analysis)
+
+Tested `117b8ab09235e85d72c8ebbd3d599e6120d390e5` on `79d2c9a762092ca261b351ebc6e10b852e5a1ed9`. The [fixture](../../tests/Sounding.Tests/CallTreeFixture.cs) gained additional selection and allocation checks at `03574cd4c7cdc87b18bb0791c8871eaae0ce830a`. All six package hashes stayed the same. SDK 10.0.402 built Release and the package without warnings or errors. Both rigs ran Sounding 0.3.17.1, DLL SHA-256 `617b4812df0f5902991b3667aa6d24aabceea84a2c6b05188931286e15eec15b`. The final recorder run reported 88 passes, the client nine groups, and the packaged Windows CLI twelve. Windows denied disposable symlink creation in the recorder and client checks. The Linux CLI was packaged and hashed only.
+
+**Scenario.** A calls a shared helper twice, once through an unmeasured intermediary. B calls it once. The helper recurses into a third mod’s leaf on A’s branch. On B’s branch, it waits on a worker and calls an unresolved body. The [measured paths](../design/later-milestones.md#167--method-and-caller-analysis) below matched the hand counts offline and on both rigs, live, frozen, and reopened. Callers and Callees returned the same child counts and costs for each edge.
+
+| Path | Entries | Inclusive ms | Observed self ms |
+|---|---:|---:|---:|
+| A | 1 | 15 | 3 |
+| A → shared | 2 | 12 | 7 |
+| A → shared → shared | 1 | 5 | 2 |
+| A → shared → shared → C | 1 | 3 | 3 |
+| B | 1 | 7 | 2 |
+| B → shared | 1 | 5 | 4 |
+| B → shared → unresolved | 1 | 1 | 1 |
+| Worker root C | 1 | 2 | 2 |
+
+Main-thread self totaled 22 ms, equal to the two roots’ inclusive time. The 2 ms worker stayed separate. The panel showed each endpoint’s historical ownership, shared candidates, and the nearest-measured-parent limitation. Back restored the selected helper after following recursion. In the second retail capture, 262,143 zero-tick leaves displaced only A. The surviving helper retained 3 ms inclusive and self with a missing parent at sequence 1 and no inferred caller. Both rigs labeled the retained subset.
+
+**Offline.** Directory and ZIP finals preserved paths. Back kept worker 1, frame 2, and P0001 Exclusive together. The same selection reopened on the same branch. Disjoint clipping, stale clicks, cross-generation and lane rejection, missing child evidence, truncated calls, and a candidate owner after a revision change passed. The 3.4a retail ZIP kept the R2/C2 → shared R3/C3 edge at 3.3237 ms with no numeric floor. Both 3.4e Windows ZIPs reopened, including the overwritten trace with depth loss and a truncated worker. No recording format changed.
+
+**Retail.** Windows 11 build 26300 and Ubuntu 26.04.1 LTS (7.0.0-56-generic, GE-Proton11-16, WineD3D) ran Sea Power 0.9.3-261116, Unity 6000.0.85f2 x64, BepInEx 5.4.23.2, HarmonyX 2.9.0, Keel 0.9.1, and sp-controls 0.4.0. Both used scripts SHA-256 `5e9d1a19fb48fefdc1647eeab028021085dc3f34d6151591ec2c6865503a8b44` with neither optional interface mod. The existing BepInEx Unity log writer error preceded plugin loading on both rigs. Both logs were available, and both players exited normally.
+
+A separate diagnostic drove the panel model at the menu with five real Harmony probes and a controlled 1 kHz session clock. All four ZIPs passed strict validation. Independent checks of the originals matched all 40 digests, the path costs, and the retained sequences through wrap. Offline frame review isolated A in the slowest frame.
+
+| Final ZIP | SHA-256 |
+|---|---|
+| Windows · paths | `590ef11a72edbd68b1cfab01d56a9a7bd71e821c171d3a0cf7dfd99ea91f865b` |
+| Windows · gap | `743575f080f59aa50321fcd95910a0bf8d4dc56060176f55444245c4efa3b4cb` |
+| Proton · paths | `c949ed5b6a1b530fa1037ed545f57aa34b6b00402b142889c891ab88bb608233` |
+| Proton · gap | `8d7174d2098273bf79786a676e3ddfd9231ced4bff17dfbfdc822be77f697fd3` |
+
+**Cost and limits.** The index is built on demand outside callbacks. The hidden tab ran zero reductions, and unchanged frozen review reused its tree. Relative to 0.3.16.1, explicit arm stayed at 18,955,296 managed bytes, 10,000 warmed callback pairs at zero, and reduction of 11,000 entries at 4,117,168. Ranking alone over 10,000 entries went from 9,552 to 9,560 bytes. One path across 10,000 entries took 3.325 ms and 15,840 warm bytes in the focused check including ranking. Building just the index for 10,100 distinct nodes took 9.522 ms and 2,717,464 bytes. These calling-thread allocation counts exclude reused buffers.
+
+One suite run took 131.177 ms for a wrapped Methods page. In 19 alternating Release pairs with `--method-statistics`, median times for 0.3.16.1 and 0.3.17.1 were 3.005 and 2.861 ms at 10,000 calls and 85.247 and 85.069 ms at 262,144 retained calls. The candidate added 520 warm bytes at both sizes and was slower in 8 of 19 full-history pairs. Large refreshes can still stall the UI. [#189](https://github.com/SEARATS/sp-sounding/issues/189) retains distinct-path scaling and peak memory checks with #63 and #64. Physical input, presentation, mission pacing, and saturated writes were outside the controlled comparison. [#52](https://github.com/SEARATS/sp-sounding/issues/52) remains uncleared.

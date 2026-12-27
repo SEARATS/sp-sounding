@@ -200,7 +200,7 @@ Phase 4.3 retains final release qualification under combined worst-case conditio
 
 ## 167 · Method and caller analysis
 
-**Development build.** [Mod ranking](../building.md#check-mod-ranking) and [method statistics](../building.md#check-method-statistics) are available. Caller navigation, comparisons, and release qualification remain planned for phases 3.4, 4.2, and 4.3. Start at a mod or hitch, follow the measured work through other mods, and reopen the same call. The [timing rules](performance-analyzer-design.md#timing-mod-code-and-assigning-ownership) and [detail limits](performance-analyzer-design.md#capture-budgets-and-hot-path-requirements) apply throughout. [Acceptance fixtures](../verification/planned-tests.md#method-and-caller-analysis)
+**Development build.** [Mod ranking](../building.md#check-mod-ranking), [method statistics](../building.md#check-method-statistics), and [measured call paths](../building.md#check-measured-call-paths) are available. Hot paths, invocation history, comparisons, and release qualification remain planned for phases 3.4, 4.2, and 4.3. Start at a mod or hitch, follow the measured work through other mods, and reopen the same call. The [timing rules](performance-analyzer-design.md#timing-mod-code-and-assigning-ownership) and [detail limits](performance-analyzer-design.md#capture-budgets-and-hot-path-requirements) apply throughout. [Acceptance fixtures](../verification/planned-tests.md#method-and-caller-analysis)
 
 ### What the recording can prove
 
@@ -225,6 +225,8 @@ Label partial retention and the covered interval. Do not compute full-history qu
 ### Navigating calls across mods
 
 [3.4f](https://github.com/SEARATS/sp-sounding/issues/186) provides an expandable **Call tree** per thread, grouped by ordered measured path. **Callers** groups incoming edges to the selected method. **Callees** groups its outgoing edges. Each row shows both methods and their owners, confidence, calls, child inclusive and observed self cost, and coverage. Count a child once per actual edge. Keep shared and unknown owners visible. Do not attribute child cost to the parent's mod a second time. Selecting a row narrows to that path. Back restores the prior selection and expansion state.
+
+The development build groups repeated calls along the same ordered path. When two prefixes reach the same edge, they get separate rows so the caller and recursion level remain visible. **Calls** in Methods starts with every retained incoming path for that binding. Expanding a path limits subsequent navigation to that branch. Roots have no incoming edge. A missing parent label identifies a gap and carries no caller attribution. The two directions report the same child entries and overlapping milliseconds. An open or truncated call withholds durations for its row. An absent measured child withholds observed self while keeping supported inclusive time.
 
 [3.4g](https://github.com/SEARATS/sp-sounding/issues/187) provides **Hot path** and **Invocations**. Score each actual root-to-leaf chain by summing its clipped observed self times within the selected thread and scope. Highlight the highest score automatically. Break ties by earliest root entry, then by the ordered invocation sequences. Show the score and tie. Never combine different executions or add siblings to a path. At a selection boundary retain known ancestry for context with zero out-of-scope cost. Withhold a winner when missing records could change it. State that uninstrumented work and waits can remain in observed self time.
 
