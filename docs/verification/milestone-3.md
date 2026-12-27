@@ -980,9 +980,9 @@ Large refreshes can stall the UI. [#189](https://github.com/SEARATS/sp-sounding/
 
 ## 3.4b · Selected hitch
 
-[#51](https://github.com/SEARATS/sp-sounding/issues/51) · [Phase #49](https://github.com/SEARATS/sp-sounding/issues/49) · [Reproduction](../building.md#check-a-selected-hitch) · [Register](planned-tests.md#method-and-caller-analysis)
+[#51](https://github.com/SEARATS/sp-sounding/issues/51) · [PR #216](https://github.com/SEARATS/sp-sounding/pull/216) · [Phase #49](https://github.com/SEARATS/sp-sounding/issues/49) · [Reproduction](../building.md#check-a-selected-hitch) · [Register](planned-tests.md#method-and-caller-analysis)
 
-**Offline only. Retail verification is open.** Tested `d1e92b27cdaf61f8b5950368062ef3caffe061f2` on `49646d8dd4f09f102195e2d1c48bc93763a6d82f`. SDK 10.0.402 built Release and the six-file package without warnings or errors. Sounding 0.3.19.1 DLL SHA-256 `dcb6a6631a01f8e269203310c6903fd1b63956c2b20393d25bf5bd945736d221`. The recorder reported 97 passes, the client nine groups, and the packaged Windows CLI twelve. Windows denied two unrelated disposable symbolic links. The Linux CLI was packaged and hashed only.
+**Build and offline checks.** Tested `d1e92b27cdaf61f8b5950368062ef3caffe061f2` on `49646d8dd4f09f102195e2d1c48bc93763a6d82f`. SDK 10.0.402 built Release and the six-file package without warnings or errors. Sounding 0.3.19.1 DLL SHA-256 `dcb6a6631a01f8e269203310c6903fd1b63956c2b20393d25bf5bd945736d221`. The recorder reported 97 passes, the client nine groups, and the packaged Windows CLI twelve. Windows denied two unrelated disposable symbolic links. The Linux CLI was packaged and hashed only.
 
 The [fixture](../../tests/Sounding.Tests/HitchFixture.cs) ran the player-loop hook and Update fallback against simulated Unity frames. The panel model agreed live, frozen, and reopened from ZIP and directory finals. Both heartbeats reported [100, 155) at 1 kHz. Only fallback flagged possible one-frame misalignment. P0001 Exclusive removed [110, 120), leaving 45 ms in two slices. The next 70 ms frame stayed out. Main-thread self totaled 36 ms across the outer method (10), shared child (10), and independent root (16). The overlapping worker’s 4 ms stayed separate. The unexplained remainder was 9 ms.
 
@@ -994,4 +994,16 @@ Eight historical Windows ZIPs reopened. In the [3.4a](#34a--mod-ranking-and-meth
 
 To check that variation, run the Release `Sounding.Tests.dll --hot-path` fixture in fresh processes, alternating the order of the two builds. In eleven pairs, the wrapped index median was 99.635 ms on the base (86.575–118.056) and 98.672 ms on the candidate (95.935–125.558). The samples overlap. They do not establish a repeatable slowdown or improvement.
 
-The host lacked commit headroom for the 16 GiB guest and 8 GiB floor. Both rigs stayed off. Current-build retail comparison remains with [#51](https://github.com/SEARATS/sp-sounding/issues/51). The blind investigation, maximum writes, and preview remain uncleared under [#52](https://github.com/SEARATS/sp-sounding/issues/52).
+**Windows retail.** The same package ran on Windows 11 build 26300 with Sea Power 0.9.3-261116, Unity 6000.0.85f2 x64, BepInEx 5.4.23.2, HarmonyX 2.9.0, Keel 0.9.1, and sp-controls 0.4.0. Both optional interface mods were off. Scripts SHA-256 `5e9d1a19fb48fefdc1647eeab028021085dc3f34d6151591ec2c6865503a8b44`. The existing BepInEx Unity log writer error preceded plugin loading. Both logs were available. Discovery reported zero errors, and the game exited normally.
+
+At the menu, a separate diagnostic drove four Harmony probes on a controlled 1 kHz recording clock. The installed player-loop hook and forced Update fallback reproduced the two slices, measured costs, excluded frame, and remainder above. Only fallback warned about alignment. The panel followed the independent root and the two-call path, checked both edge directions, and returned to the same frame. Frozen and reopened results agreed. Stopping inside the open probe left the exit blank and marked truncation. Neither the open nor the final view claimed a winner or a remainder.
+
+All three ZIPs passed strict validation with their published names. Independent checks matched all 30 internal checksums. Counting the innermost active call at each included tick gave the following main-thread result on both heartbeat paths. The two complete recordings retained the selection of call 2 under call 1 on main, lane 0, generation 1, frame 1, P0001 Exclusive.
+
+| Contributor | Costliest method | Call | Measured self |
+| --- | --- | --- | ---: |
+| `local.hitch.peer` | `Peer51.Leaf` | 4, root | 16 ms |
+| `local.hitch.test` | `Hitch51.Outer` | 1, root | 10 ms |
+| `local.hitch.helper` | `Helper51.Child` | 2, parent 1 | 10 ms |
+
+The three recordings verify accounting and navigation on Windows. The controlled intervals do not measure gameplay pacing or physical input. The blind investigation, maximum writes, and preview remain uncleared under [#52](https://github.com/SEARATS/sp-sounding/issues/52).
