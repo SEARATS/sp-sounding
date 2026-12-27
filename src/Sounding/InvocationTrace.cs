@@ -35,6 +35,7 @@ namespace Sounding
         private int writers, pending, open;
         private volatile bool stopping;
         internal readonly SessionClock Clock;
+        internal double? FloorMilliseconds { get; set; }
 
         // Only completed slots may be recycled. A negative stamp reserves the slot,
         // odd publishes the entry, and the next even stamp publishes the exit.
@@ -95,8 +96,15 @@ namespace Sounding
         internal long Mismatches => Interlocked.Read(ref mismatches);
         internal bool Sealed => Volatile.Read(ref writers) == int.MinValue;
         internal int Truncated => Sealed ? Volatile.Read(ref open) : 0;
-        internal bool Incomplete => Overwritten != 0 || ThreadDrops != 0 || DepthDrops != 0 ||
-            PoolDrops != 0 || Suppressed != 0 || Mismatches != 0 || Truncated != 0;
+        private DetailLoss Loss =>
+            (Overwritten != 0 ? DetailLoss.Overwrite : 0) |
+            (ThreadDrops != 0 ? DetailLoss.ThreadLimit : 0) |
+            (DepthDrops != 0 ? DetailLoss.DepthLimit : 0) |
+            (PoolDrops != 0 ? DetailLoss.Reservation : 0) |
+            (Suppressed != 0 ? DetailLoss.Suppressed : 0) |
+            (Mismatches != 0 ? DetailLoss.StackMismatch : 0) |
+            (Truncated != 0 ? DetailLoss.Truncation : 0);
+        internal bool Incomplete => Loss != DetailLoss.None;
 
         /// <summary>Changes admission and ownership together without replacing a hook under an open call.</summary>
         /// <param name="catalog">A newer registration snapshot.</param>
@@ -123,7 +131,7 @@ namespace Sounding
 
         /// <summary>Exposes the original entry evidence and execution lane without copying the ring.</summary>
         internal ProbeEvidence? Evidence => revisions.Count == 0 ? null :
-            new ProbeEvidence(capture, generation, mainThread, revisions, Read, () => Incomplete);
+            new ProbeEvidence(capture, generation, mainThread, revisions, Read, () => Incomplete, Loss, FloorMilliseconds);
 
         /// <summary>Acquires permission for one short publication, never for the instrumented body or clock.</summary>
         internal bool TryBeginWrite()

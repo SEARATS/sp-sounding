@@ -116,6 +116,7 @@ internal static class OfflineReview
                         action == "frame-mods" ? review.SelectedFrame : null);
                     Console.WriteLine($"{(lane < 0 ? "Main" : $"Worker {lane}")} · {ranking.Frames} retained frames · " +
                         $"{ranking.Excluded} excluded · gap {ranking.Gap} · partial {ranking.Partial}");
+                    ranking.Measure(ranking.Mods.SelectMany(mod => mod.Methods).ToArray(), review.Frequency);
                     foreach (var row in ModRanking.Sort(ranking.Mods, RankOrder.Self))
                     {
                         Console.WriteLine($"{row.Label} {row.Publication}/C{row.Revision.Coverage} " +

@@ -47,7 +47,11 @@ namespace Sounding
             var frames = held?.History.Frames ?? session.History?.Frames;
             long? number = pinned;
             if (held != null && frozen && Result != null && phase == review.Phase &&
-                exclusive == review.Exclusive && Result.Frame == number && Result.Lane == Lane) return;
+                exclusive == review.Exclusive && Result.Frame == number && Result.Lane == Lane)
+            {
+                if (Selected != null && Rows.Any(row => row.Timing == null)) Result.Measure(Rows, review.Frequency);
+                return;
+            }
             var source = session.RankingEvidence;
             if (source == null || frames == null || SingleFrame && !number.HasValue)
             {
@@ -61,6 +65,7 @@ namespace Sounding
             Result = new ModRanking(source, frames, review.RankingSlices(), Lane, number);
             Reductions++;
             Page();
+            if (Selected != null) Result.Measure(Rows, review.Frequency);
         }
 
         /// <summary>Changes only navigation state between shared paints. Never map a stale click by position.</summary>
@@ -115,6 +120,47 @@ namespace Sounding
                 ModRanking.Sort(all, Sort).Skip(Offset).Take(PageSize).ToArray();
         }
 
+        /// <summary>Separates interval work from complete-call distributions and their independent sample counts.</summary>
+        private static string Distribution(RankRow row, long frequency)
+        {
+            var data = row.Timing;
+            if (row.Method!.Failure != null) return "Probe failed · " + row.Method.Failure;
+            if (data == null) return "Waiting for a stable method sample.";
+            if (data.Thread == 0) return "Worker lane unavailable in retained history.";
+            double ms = 1000.0 / frequency;
+            string lane = data.Lane < 0 ? $"Main thread {data.Thread}" : $"Worker {data.Lane} · thread {data.Thread}";
+            string floor = data.FloorMilliseconds is double threshold ?
+                $"floor {threshold:G5} ms" : "floor unavailable · earlier recording";
+            string range = data.Slices == 0 ? "No retained binding coverage" :
+                $"{data.Slices} covered {(data.Slices == 1 ? "slice" : "slices")} · [{data.From}, {data.Through}) ticks";
+            string scope = $"{lane} · {floor}\n{range}";
+            bool subset = data.Partial || data.Pending + data.Truncated + data.MissingParents + data.Self.Missing > 0;
+            string calls = $"{data.Entries} {(data.Entries == 1 ? "entry" : "entries")} · {data.Clipped} clipped";
+            if (data.Loss != DetailLoss.None) calls += $" · {data.Loss}";
+            if (data.Pending > 0) calls += $" · {data.Pending} open";
+            if (data.Truncated > 0) calls += $" · {data.Truncated} truncated";
+            if (data.MissingParents > 0) calls += $" · {data.MissingParents} missing parents";
+            if (data.Self.Missing > data.Inclusive.Missing) calls += " · missing child evidence";
+            string Describe(string title, MethodStatistics.Duration metric)
+            {
+                string amount = metric.Missing > 0 || data.Slices == 0 && metric.Overlap == 0 ||
+                    subset && metric.Valid == 0 && data.Clipped == 0 ? "overlap unavailable" :
+                    $"overlap {metric.Overlap * ms:G7} ms";
+                string label = $"{title} · {amount} · {metric.Valid} valid";
+                if (metric.Valid == 0)
+                    return label + (metric.Missing > 0 ? " · missing detail" :
+                        data.Clipped > 0 ? " · clipped only" : subset || data.Slices == 0 ?
+                            " · no retained calls" : " · no calls");
+                if (metric.NearFloor > 0) label += $" · {metric.NearFloor} at or below floor";
+                return label + $"\nTotal {metric.Total * ms:G7} · mean {metric.Mean * ms:G7} · " +
+                    $"min {metric.Minimum * ms:G7} · max {metric.Maximum * ms:G7} ms" +
+                    $"\np50 {metric.Median * ms:G7} · p95 {metric.P95 * ms:G7} · p99 {metric.P99 * ms:G7} ms";
+            }
+            return scope + "\n" + (subset ? "Retained subset · " : "") + calls +
+                "\nComplete calls only for distributions" +
+                "\n" + Describe("Inclusive", data.Inclusive) + "\n" + Describe("Observed self", data.Self);
+        }
+
         /// <summary>Uses the same units and explicit coverage distinctions in the panel and offline review.</summary>
         internal static string Metrics(RankRow row, long frequency)
         {
@@ -131,7 +177,7 @@ namespace Sounding
                 (row.Clipped > 0 ? $" · {row.Clipped} clipped" : "") :
                 row.Method?.Failure ?? (row.Instrumented == 0 ? "No installed probes" :
                     row.Gap ? "Unavailable · incomplete trace" : "No covered frames");
-            return cost + "\n" + coverage;
+            return cost + "\n" + coverage + (row.Method == null ? "" : "\n" + Distribution(row, frequency));
         }
     }
 }

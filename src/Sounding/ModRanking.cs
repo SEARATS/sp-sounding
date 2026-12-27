@@ -24,6 +24,7 @@ namespace Sounding
         internal readonly ProbeMethod? Method;
         internal readonly List<RankRow> Methods = new List<RankRow>();
         internal readonly RankRow? Mod;
+        internal MethodStatistics? Timing;
         internal readonly int Eligible;
         internal int LastRevision;
         internal string Publication => Revision.Revision == LastRevision ? $"R{LastRevision}" :
@@ -77,7 +78,7 @@ namespace Sounding
         }
     }
 
-    internal sealed class ModRanking
+    internal sealed partial class ModRanking
     {
         internal readonly Guid Capture;
         internal readonly long Generation;
@@ -104,6 +105,8 @@ namespace Sounding
         internal ModRanking(ProbeEvidence source, IHistoryView<FrameRecord> frames,
             IReadOnlyList<(long Start, long End)> scope, int lane = -1, long? frame = null)
         {
+            evidence = source;
+            history = frames;
             Capture = source.Capture;
             Generation = source.Generation;
             Lane = lane;

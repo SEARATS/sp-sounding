@@ -19,7 +19,7 @@ namespace Sounding
     {
         internal const string Metadata = "ranking.json", Calls = "invocations.csv";
         private const string Header = "lane,thread,sequence,parent,revision,slot,start,end,children,flags";
-        private const int Capacity = 262144;
+        internal const int Capacity = 262144;
 
 #if !SOUNDING_READER
         /// <summary>Writes detached publications and one bounded numeric row per retained entry.</summary>
@@ -54,6 +54,11 @@ namespace Sounding
                 json.WriteNumber("main_thread", evidence.MainThread);
                 json.WriteNumber("entries", count);
                 json.WriteBoolean("incomplete", evidence.Incomplete());
+                json.WriteStartObject("method_statistics");
+                json.WriteNumber("version", 1);
+                json.WriteNumber("calibration_hz", System.Diagnostics.Stopwatch.Frequency);
+                json.WriteNumber("loss_flags", (int)evidence.Loss);
+                json.WriteEndObject();
                 json.WriteStartArray("revisions");
                 foreach (var r in evidence.Revisions)
                 {
@@ -134,6 +139,19 @@ namespace Sounding
             var capture = root.GetProperty("capture").GetGuid();
             int main = root.GetProperty("main_thread").GetInt32(), count = root.GetProperty("entries").GetInt32();
             bool incomplete = root.GetProperty("incomplete").GetBoolean();
+            DetailLoss loss = DetailLoss.None;
+            double? floor = null;
+            // A #50 final has stopwatch ticks but no calibration frequency. The reader's
+            // local clock cannot supply that missing piece of the recorded timebase.
+            if (root.TryGetProperty("method_statistics", out var statistics))
+            {
+                int flags = statistics.GetProperty("loss_flags").GetInt32();
+                long hz = statistics.GetProperty("calibration_hz").GetInt64();
+                Require(statistics.GetProperty("version").GetInt32() == 1 && hz > 0 &&
+                    flags >= 0 && flags <= 127 && (flags != 0) == incomplete);
+                loss = (DetailLoss)flags;
+                floor = manifest.Calibration!.Value.Floor * 1000 / hz;
+            }
             Require(capture == Guid.Parse(manifest.CaptureId) && main > 0 && count >= 0 && count <= Capacity &&
                 root.GetProperty("generation").GetInt64() == manifest.Generation &&
                 root.GetProperty("frequency").GetInt64() == manifest.Frequency);
@@ -162,6 +180,7 @@ namespace Sounding
             var csv = new CaptureCsv(text.ReadLine(), Header);
             var calls = new Invocation[count];
             var threads = new int[32];
+            bool truncated = false;
             for (int i = 0; i < count; i++)
             {
                 csv.Read(text.ReadLine() ?? throw new InvalidDataException("Missing invocation."));
@@ -170,6 +189,7 @@ namespace Sounding
                 long seq = csv.Long("sequence"), parent = csv.Long("parent"), children = csv.Long("children");
                 long start = csv.Long("start");
                 long? end = csv.Optional("end");
+                truncated |= !end.HasValue;
                 Require(index.TryGetValue(Integer("revision"), out int k) && lane >= 0 && lane < threads.Length &&
                     thread > 0 && (threads[lane] == 0 || threads[lane] == thread));
                 threads[lane] = thread;
@@ -181,11 +201,11 @@ namespace Sounding
                 calls[i] = new Invocation((capture, manifest.Generation, thread, lane, seq), parent,
                     r.Methods[slot], start, end, children, (flags & 1) != 0, (flags & 2) != 0, end == null);
             }
-            Require(text.ReadLine() == null);
+            Require(text.ReadLine() == null && (!floor.HasValue || truncated == ((loss & DetailLoss.Truncation) != 0)));
             Array.Sort(calls, (a, b) => a.Id.Lane == b.Id.Lane ? a.Id.Sequence.CompareTo(b.Id.Sequence) :
                 a.Id.Lane.CompareTo(b.Id.Lane));
             Validate(calls, incomplete);
-            return new ProbeEvidence(capture, manifest.Generation, main, revisions, () => calls, () => incomplete);
+            return new ProbeEvidence(capture, manifest.Generation, main, revisions, () => calls, () => incomplete, loss, floor);
         }
 
         /// <summary>Checks stack order, enclosure, entry sequences, and direct child counts independently per lane.</summary>
@@ -193,7 +213,7 @@ namespace Sounding
         {
             var stack = new Invocation[64];
             var children = new long[64];
-            int depth = 0, lane = -1;
+            int depth = 0, lane = -1, first = 0;
             long sequence = 0, last = long.MinValue;
             void Pop()
             {
@@ -201,11 +221,13 @@ namespace Sounding
                 if (stack[depth].End.HasValue)
                     Require(incomplete ? children[depth] <= stack[depth].Children : children[depth] == stack[depth].Children);
             }
-            foreach (var c in calls)
+            for (int i = 0; i < calls.Length; i++)
             {
+                var c = calls[i];
                 if (lane != c.Id.Lane)
                 {
                     while (depth > 0) Pop();
+                    first = i;
                     lane = c.Id.Lane;
                     sequence = 0;
                     last = long.MinValue;
@@ -223,6 +245,19 @@ namespace Sounding
                     else Require(incomplete && c.ParentSequence > parent.Id.Sequence);
                 }
                 else Require(c.ParentSequence == 0 || incomplete);
+                // A loss marker can explain an absent parent, never a retained one
+                // that already closed or lies on another branch of this stack.
+                if (c.ParentSequence != 0 && (depth == 0 || stack[depth - 1].Id.Sequence != c.ParentSequence))
+                {
+                    int lo = first, hi = i;
+                    while (lo < hi)
+                    {
+                        int mid = lo + (hi - lo) / 2;
+                        if (calls[mid].Id.Sequence < c.ParentSequence) lo = mid + 1;
+                        else hi = mid;
+                    }
+                    Require(calls[lo].Id.Sequence != c.ParentSequence);
+                }
                 Require(depth < stack.Length);
                 children[depth] = 0;
                 stack[depth++] = c;

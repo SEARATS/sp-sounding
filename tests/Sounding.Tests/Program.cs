@@ -326,6 +326,11 @@ try
         return 0;
     }
 
+    if (args[0] == "--method-statistics")
+    {
+        MethodStatisticsFixture.Run();
+        return 0;
+    }
     if (args[0] == "--ranking")
     {
         RankingFixture.Run();
@@ -358,6 +363,7 @@ try
     CatalogFixture.Run();
     ProbeFixture.Run();
     RankingFixture.Run();
+    MethodStatisticsFixture.Run();
     BroadDiscoveryFixture.Run();
     BroadDiscoveryFixture.RunFocused();
     BroadDiscoveryFixture.RunBatches();
