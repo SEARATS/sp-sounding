@@ -63,7 +63,9 @@ namespace Sounding
             bool page = Needs(PanelFeedback.Page);
             bool state = Needs(PanelFeedback.Lifecycle | PanelFeedback.Export);
             bool notes = model.NotesTab && session.Frozen != null;
-            bool capture = !notes && !model.PhasesTab;
+            bool capture = !notes && !model.PhasesTab && !model.ModsTab;
+            if (model.ModsTab && (page || state || Needs(PanelFeedback.Review | PanelFeedback.Frame)))
+                Ranking(s, model, session);
             bool manual = !session.External;
             string blocked = Blocked(manual);
             if (state || Needs(PanelFeedback.Description)) Descriptions(s, model, session, blocked);
@@ -106,7 +108,9 @@ namespace Sounding
             var frozen = model.ReviewBound(session) ? session.Frozen : null;
             var scope = model.Review;
             bool notes = model.NotesTab && frozen != null;
-            s.Element<StackPanel>("CapturePage").Visibility = model.PhasesTab || notes ? Visibility.Collapsed : Visibility.Visible;
+            s.Element<StackPanel>("CapturePage").Visibility = model.PhasesTab || notes || model.ModsTab ? Visibility.Collapsed : Visibility.Visible;
+            s.Element<StackPanel>("ModsPage").Visibility = model.ModsTab ? Visibility.Visible : Visibility.Collapsed;
+            s.Element<Button>("ModsTab").Background = s.Element<Button>(model.ModsTab ? "Arm" : "Overlay").Background;
             s.Element<StackPanel>("NotesPage").Visibility = notes ? Visibility.Visible : Visibility.Collapsed;
             s.Element<Button>("NotesTab").Visibility = s.Element<Button>("AnnotationView").Visibility =
                 frozen != null ? Visibility.Visible : Visibility.Collapsed;
@@ -115,8 +119,59 @@ namespace Sounding
             s.Element<Button>("NotesTab").Background = s.Element<Button>(notes ? "Arm" : "Overlay").Background;
             s.Caption(ViewCommand.AnnotationView, scope.Annotated ? "Show Original" : "Show Annotated");
             s.Element<StackPanel>("PhasesPage").Visibility = model.PhasesTab ? Visibility.Visible : Visibility.Collapsed;
-            s.Element<Button>("CaptureTab").Background = s.Element<Button>(model.PhasesTab || notes ? "Overlay" : "Arm").Background;
+            s.Element<Button>("CaptureTab").Background = s.Element<Button>(model.PhasesTab || notes || model.ModsTab ? "Overlay" : "Arm").Background;
             s.Element<Button>("PhasesTab").Background = s.Element<Button>(model.PhasesTab ? "Arm" : "Overlay").Background;
+        }
+
+        /// <summary>Paints a bounded page and pins each drill-down action to the owner shown.</summary>
+        private static void Ranking(Surface s, CapturePanel model, CaptureSession session)
+        {
+            var tab = model.Ranking;
+            var data = tab.Result;
+            var owner = tab.Selected;
+            s.Caption(ViewCommand.RankLane, tab.Lane < 0 ? "Main thread" : $"Worker lane {tab.Lane}");
+            s.Enable(ViewCommand.RankLane, data?.Workers.Count > 0, "No measured worker lanes.");
+            s.Caption(ViewCommand.RankFrame, tab.SingleFrame ? $"Frame {data?.Frame}" : "All frames");
+            s.Enable(ViewCommand.RankFrame, tab.SingleFrame || model.Review.SelectedFrame.HasValue, "Select a retained frame.");
+            s.Caption(ViewCommand.RankSort, "Sort by " + tab.Sort);
+            s.Enable(ViewCommand.RankBack, owner != null);
+            s.Label("RankHeading", owner == null ? "Mods · Observed self time" : $"Methods · {owner.Label}");
+            string status = data == null ? session.RankingEvidence == null ?
+                "No method evidence. Enable BroadDiscovery or a focused preset before Arm." : "Updating selection…" :
+                $"{data.Frames} retained {(data.Frames == 1 ? "frame" : "frames")} · {data.Excluded} excluded · zero-call frames count" +
+                (data.Gap ? "\nMissing invocation evidence. Rankings unavailable." : "") +
+                (data.Partial ? "\nPartial window or coverage gap." : "") +
+                "\nSelf includes unmeasured calls and waits. Worst is per frame.";
+            if (session.NextMod != null) status += $"\nNext manual Arm · {session.NextMod}, batch 1";
+            s.Label("RankStatus", status);
+            s.Element<Button>("RankProfile").Visibility = tab.CanProfile ? Visibility.Visible : Visibility.Collapsed;
+            s.Caption(ViewCommand.RankProfile, owner != null && session.NextMod == owner.Group ?
+                "Clear next run" : "Profile this mod next run");
+            s.Enable(ViewCommand.RankProfile, tab.CanProfile && !session.External, "Requires a single owner and manual control.");
+            for (int i = 0; i < RankingPanel.PageSize; i++)
+            {
+                var action = ViewCommand.Rank1 + i;
+                bool show = i < tab.Rows.Length;
+                s.Element<StackPanel>($"RankBlock{i + 1}").Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+                s.ReviewTargets[(int)action] = null;
+                if (!show) continue;
+                var row = tab.Rows[i];
+                if (owner == null) s.ReviewTargets[(int)action] = row.Id;
+                s.Element<Button>(action.ToString()).Visibility = owner == null ? Visibility.Visible : Visibility.Collapsed;
+                s.Label($"RankName{i + 1}", $"{row.Label} · {row.Publication} / C{row.Revision.Coverage} · " +
+                    $"{row.Frames} {(row.Frames == 1 ? "frame" : "frames")}");
+                string value = RankingPanel.Metrics(row, model.Review.Frequency);
+                if (row.Method is ProbeMethod m)
+                {
+                    value += $"\n{m.Basis ?? OwnershipBasis.Unknown} · {m.Key.Module:N}/{m.Key.Token:x8}";
+                    if (m.Candidates.Count > 0) value += "\nCandidates · " + string.Join(", ", m.Candidates);
+                    if (m.Targets.Count > 0) value += "\nPossible targets · " + string.Join("\n", m.Targets);
+                }
+                s.Label($"RankValue{i + 1}", value);
+            }
+            s.Label("RankRange", tab.Count == 0 ? "No rows" : $"{tab.Offset + 1}–{tab.Offset + tab.Rows.Length} of {tab.Count}");
+            s.Enable(ViewCommand.RankPrevious, tab.Offset > 0);
+            s.Enable(ViewCommand.RankNext, tab.Offset + tab.Rows.Length < tab.Count);
         }
 
         /// <summary>Updates settings, ownership, field locks, and validated previews without polling the game.</summary>

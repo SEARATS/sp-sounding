@@ -9,6 +9,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
@@ -108,7 +109,10 @@ namespace Sounding
                 }
                 installed.Add(target, hook.Counts);
             }
-            Trace = new InvocationTrace(capture, clock, keys);
+            var failures = catalog == null || failed.Count == 0 ? null : catalog.Bodies
+                .Where(b => failed.ContainsKey((MethodInfo)b.Identity.Method))
+                .ToDictionary(b => b.Identity.Key, b => failed[(MethodInfo)b.Identity.Method]);
+            Trace = new InvocationTrace(capture, clock, keys, failed: failures);
             if (catalog != null) Trace.Publish(catalog);
             foreach (var counts in installed.Values) counts.Trace = Trace;
         }

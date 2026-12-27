@@ -13,8 +13,6 @@ using System.Linq;
 
 namespace Sounding
 {
-    internal enum OwnershipBasis { Unknown, Candidate, Shared, EntryType, PatchGuid, Assembly }
-
     /// <summary>Only resolved definitions have an owner. The basis distinguishes direct and inferred evidence.</summary>
     internal sealed class CatalogOwnership
     {

@@ -23,6 +23,8 @@ namespace Sounding
         None, Panel, Overlay, Indicator, Place, Reset, Budget, Arm, Mark, Freeze, Stop, Cancel,
         Previous, Next, Worst, Latest, Export, Finish, Takeover, Dismiss, Confirm, Retry, Mode,
         CaptureTab, PhasesTab, BeginPhase, EndPhase, Detection,
+        ModsTab, RankLane, RankFrame, RankSort, RankBack, RankPrevious, RankNext, RankProfile,
+        Rank1, Rank2, Rank3, Rank4,
         ReviewPage, ShowActive, Scope, WholeCapture, EarlierPhases, LaterPhases,
         Branch1, Branch2, Branch3, Branch4, Branch5, Row1, Row2, Row3, Row4, Row5,
         EarlierBookmark, LaterBookmark, JumpBookmark,
@@ -37,6 +39,8 @@ namespace Sounding
     {
         internal readonly CaptureViews Views = new CaptureViews(256);
         internal readonly PhaseReview Review = new PhaseReview();
+        internal readonly RankingPanel Ranking = new RankingPanel();
+        internal bool ModsTab { get; private set; }
         internal bool Reviewing { get; private set; }
         internal bool ShowActive { get; private set; }
         internal PhaseStart? OverlayPhase { get; private set; }
@@ -223,6 +227,7 @@ namespace Sounding
                 Target = id;
                 Reviewing = wasFrozen = false;
                 NotesTab = editingBookmark = false;
+                Ranking.Reset();
                 Message = "";
             }
             if (frozen != null && !wasFrozen)
@@ -232,6 +237,7 @@ namespace Sounding
             }
             wasFrozen = frozen != null;
             Review.Refresh(session, Views, PhasesTab && Reviewing);
+            if (ModsTab) Ranking.Refresh(session, Review);
             return due;
         }
 
@@ -353,6 +359,15 @@ namespace Sounding
                 return;
             }
             if (target != Identity(session)) return;
+            if (command > ViewCommand.ModsTab && command <= ViewCommand.Rank4)
+            {
+                if (ModsTab && target == Target && ReviewBound(session))
+                {
+                    Ranking.Choose(command, pinnedEnd, session, Review);
+                    pendingFeedback |= PanelFeedback.Page;
+                }
+                return;
+            }
             if (command >= ViewCommand.NotesTab && command <= ViewCommand.SaveNotes)
             {
                 if (target == Target && session.Frozen != null && wasFrozen) Annotate(command, session);
@@ -401,7 +416,7 @@ namespace Sounding
                     if (session.Frozen != null) Review.Refresh(session, Views, false);
                     if (command == ViewCommand.JumpBookmark)
                     {
-                        NotesTab = PhasesTab = false;
+                        ModsTab = NotesTab = PhasesTab = false;
                         pendingFeedback |= PanelFeedback.Page;
                     }
                     else if (command == ViewCommand.Scope || command == ViewCommand.WholeCapture ||
@@ -446,8 +461,10 @@ namespace Sounding
                     if (session.State == CaptureState.Closing) session.RetryCleanup();
                     return;
                 case ViewCommand.CaptureTab:
+                case ViewCommand.ModsTab:
                 case ViewCommand.PhasesTab:
                     NotesTab = false;
+                    ModsTab = command == ViewCommand.ModsTab;
                     PhasesTab = command == ViewCommand.PhasesTab;
                     pendingFeedback |= PanelFeedback.Page;
                     return;

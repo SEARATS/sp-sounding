@@ -51,16 +51,18 @@ namespace Sounding
         private static void Write(Func<string, Stream> create, Action<Action<string, Action<Stream>>> serialize, bool compressed)
         {
             var remaining = new HashSet<string>(Originals, StringComparer.Ordinal);
+            var optional = new HashSet<string> { RankingFile.Metadata, RankingFile.Calls };
             var inventory = new StringBuilder();
             serialize((name, write) =>
             {
-                if (!remaining.Remove(name)) throw new InvalidDataException("Unexpected or repeated final recording file.");
+                if (!remaining.Remove(name) && !optional.Remove(name))
+                    throw new InvalidDataException("Unexpected or repeated final recording file.");
                 using var hash = SHA256.Create();
                 Save(name, write, hash);
                 hash.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
                 inventory.Append(Hex(hash.Hash!)).Append("  ").Append(name).Append('\n');
             });
-            if (remaining.Count != 0) throw new InvalidDataException("Missing final recording file.");
+            if (remaining.Count != 0 || optional.Count == 1) throw new InvalidDataException("Missing final recording file.");
             byte[] bytes = Utf8.GetBytes(inventory.ToString());
             Save(Inventory, stream => stream.Write(bytes, 0, bytes.Length), null);
 

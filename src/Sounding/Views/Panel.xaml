@@ -113,9 +113,10 @@
         </StackPanel>
         <Grid Margin="0,0,0,7">
             <StackPanel Orientation="Horizontal">
-                <ContentControl x:Name="CaptureTab" Content="Capture" MinWidth="110"/>
-                <ContentControl x:Name="PhasesTab" Content="Phases" MinWidth="110"/>
-                <ContentControl x:Name="NotesTab" Content="Notes" MinWidth="100" Visibility="Collapsed"/>
+                <ContentControl x:Name="CaptureTab" Content="Capture" MinWidth="83"/>
+                <ContentControl x:Name="PhasesTab" Content="Phases" MinWidth="79"/>
+                <ContentControl x:Name="ModsTab" Content="Mods" MinWidth="73"/>
+                <ContentControl x:Name="NotesTab" Content="Notes" MinWidth="74" Visibility="Collapsed"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <ContentControl x:Name="AnnotationView" Content="Show annotated" MinWidth="165" Visibility="Collapsed"/>
@@ -134,6 +135,54 @@
         </StackPanel>
         <ScrollViewer Grid.Row="1" x:Name="Details" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="0,0,5,0">
+            <StackPanel x:Name="ModsPage" Visibility="Collapsed">
+                <StackPanel Orientation="Horizontal">
+                    <ContentControl x:Name="RankLane" MinWidth="148" Content="Main thread"/>
+                    <ContentControl x:Name="RankFrame" MinWidth="124" Content="All frames"/>
+                    <ContentControl x:Name="RankSort" MinWidth="130" Content="Sort by self"/>
+                    <ContentControl x:Name="RankBack" MinWidth="86" Content="All mods"/>
+                </StackPanel>
+                <TextBlock x:Name="RankHeading" Margin="0,9,0,0" TextWrapping="Wrap" Foreground="#E3B584"/>
+                <TextBlock x:Name="RankStatus" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                <ContentControl x:Name="RankProfile" Content="Profile this mod next run" Margin="0,6,0,0"/>
+                <StackPanel x:Name="RankBlock1" Margin="0,9,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBlock x:Name="RankName1" Foreground="#FAE1A7" TextWrapping="Wrap"/>
+                        <ContentControl x:Name="Rank1" Grid.Column="1" Content="Methods" MinWidth="89"/>
+                    </Grid>
+                    <TextBlock x:Name="RankValue1" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                </StackPanel>
+                <StackPanel x:Name="RankBlock2" Margin="0,9,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBlock x:Name="RankName2" Foreground="#FAE1A7" TextWrapping="Wrap"/>
+                        <ContentControl x:Name="Rank2" Grid.Column="1" Content="Methods" MinWidth="89"/>
+                    </Grid>
+                    <TextBlock x:Name="RankValue2" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                </StackPanel>
+                <StackPanel x:Name="RankBlock3" Margin="0,9,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBlock x:Name="RankName3" Foreground="#FAE1A7" TextWrapping="Wrap"/>
+                        <ContentControl x:Name="Rank3" Grid.Column="1" Content="Methods" MinWidth="89"/>
+                    </Grid>
+                    <TextBlock x:Name="RankValue3" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                </StackPanel>
+                <StackPanel x:Name="RankBlock4" Margin="0,9,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBlock x:Name="RankName4" Foreground="#FAE1A7" TextWrapping="Wrap"/>
+                        <ContentControl x:Name="Rank4" Grid.Column="1" Content="Methods" MinWidth="89"/>
+                    </Grid>
+                    <TextBlock x:Name="RankValue4" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                    <ContentControl x:Name="RankPrevious" Content="Previous" MinWidth="100"/>
+                    <TextBlock x:Name="RankRange" Margin="12,0"/>
+                    <ContentControl x:Name="RankNext" Content="Next" MinWidth="84"/>
+                </StackPanel>
+            </StackPanel>
             <StackPanel x:Name="NotesPage" Visibility="Collapsed">
                 <TextBlock x:Name="NotesStatus" TextWrapping="Wrap" Foreground="#E3B584" Margin="0,0,0,6"/>
                 <StackPanel Orientation="Horizontal">

@@ -326,6 +326,11 @@ try
         return 0;
     }
 
+    if (args[0] == "--ranking")
+    {
+        RankingFixture.Run();
+        return 0;
+    }
     if (args[0] == "--probes")
     {
         ProbeFixture.Run();
@@ -352,6 +357,7 @@ try
 
     CatalogFixture.Run();
     ProbeFixture.Run();
+    RankingFixture.Run();
     BroadDiscoveryFixture.Run();
     BroadDiscoveryFixture.RunFocused();
     BroadDiscoveryFixture.RunBatches();
