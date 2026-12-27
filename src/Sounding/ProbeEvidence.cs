@@ -15,6 +15,13 @@ namespace Sounding
 {
     internal enum OwnershipBasis { Unknown, Candidate, Shared, EntryType, PatchGuid, Assembly }
 
+    [Flags]
+    internal enum DetailLoss
+    {
+        None = 0, Overwrite = 1, ThreadLimit = 2, DepthLimit = 4, Reservation = 8,
+        Suppressed = 16, StackMismatch = 32, Truncation = 64
+    }
+
     internal sealed class ProbeMethod
     {
         internal readonly (Guid Module, int Token) Key;
@@ -122,10 +129,13 @@ namespace Sounding
         internal readonly IReadOnlyList<ProbeRevision> Revisions;
         internal readonly Func<IEnumerable<Invocation>> Read;
         internal readonly Func<bool> Incomplete;
+        internal readonly DetailLoss Loss;
+        internal readonly double? FloorMilliseconds;
 
         /// <summary>Pairs the capture and original game thread with a bounded source of entry records.</summary>
         internal ProbeEvidence(Guid capture, long generation, int mainThread, IReadOnlyList<ProbeRevision> revisions,
-            Func<IEnumerable<Invocation>> read, Func<bool> incomplete)
+            Func<IEnumerable<Invocation>> read, Func<bool> incomplete, DetailLoss loss = DetailLoss.None,
+            double? floorMilliseconds = null)
         {
             Capture = capture;
             Generation = generation;
@@ -133,6 +143,8 @@ namespace Sounding
             Revisions = revisions;
             Read = read;
             Incomplete = incomplete;
+            Loss = loss;
+            FloorMilliseconds = floorMilliseconds;
         }
     }
 }

@@ -112,7 +112,8 @@ namespace Sounding
             var failures = catalog == null || failed.Count == 0 ? null : catalog.Bodies
                 .Where(b => failed.ContainsKey((MethodInfo)b.Identity.Method))
                 .ToDictionary(b => b.Identity.Key, b => failed[(MethodInfo)b.Identity.Method]);
-            Trace = new InvocationTrace(capture, clock, keys, failed: failures);
+            Trace = new InvocationTrace(capture, clock, keys, failed: failures)
+                { FloorMilliseconds = Calibration.Floor * 1000 / Stopwatch.Frequency };
             if (catalog != null) Trace.Publish(catalog);
             foreach (var counts in installed.Values) counts.Trace = Trace;
         }

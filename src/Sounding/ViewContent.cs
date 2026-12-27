@@ -139,7 +139,7 @@ namespace Sounding
             string status = data == null ? session.RankingEvidence == null ?
                 "No method evidence. Enable BroadDiscovery or a focused preset before Arm." : "Updating selection…" :
                 $"{data.Frames} retained {(data.Frames == 1 ? "frame" : "frames")} · {data.Excluded} excluded · zero-call frames count" +
-                (data.Gap ? "\nMissing invocation evidence. Rankings unavailable." : "") +
+                (data.Gap ? "\nIncomplete trace. Frame rankings unavailable. Inspect retained calls in Methods." : "") +
                 (data.Partial ? "\nPartial window or coverage gap." : "") +
                 "\nSelf includes unmeasured calls and waits. Worst is per frame.";
             if (session.NextMod != null) status += $"\nNext manual Arm · {session.NextMod}, batch 1";
