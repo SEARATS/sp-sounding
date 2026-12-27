@@ -25,7 +25,7 @@ namespace Sounding
         CaptureTab, PhasesTab, BeginPhase, EndPhase, Detection,
         ModsTab, RankLane, RankFrame, RankSort, RankBack, RankPrevious, RankNext, RankProfile,
         CallTree, Callers, Callees, HotPath, Invocations, InvocationParent, InvocationMethod, InvocationFrame,
-        Rank1, Rank2, Rank3, Rank4,
+        ContributorPath, Rank1, Rank2, Rank3, Rank4,
         ReviewPage, ShowActive, Scope, WholeCapture, EarlierPhases, LaterPhases,
         Branch1, Branch2, Branch3, Branch4, Branch5, Row1, Row2, Row3, Row4, Row5,
         EarlierBookmark, LaterBookmark, JumpBookmark,

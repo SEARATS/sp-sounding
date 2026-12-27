@@ -66,6 +66,7 @@
     <Compile Include="../../src/Sounding/ProbeEvidence.cs" Link="ProbeEvidence.cs" />
     <Compile Include="../../src/Sounding/RankingFile.cs" Link="RankingFile.cs" />
     <Compile Include="../../src/Sounding/ModRanking.cs" Link="ModRanking.cs" />
+    <Compile Include="../../src/Sounding/HitchExplanation.cs" Link="HitchExplanation.cs" />
     <Compile Include="../../src/Sounding/MethodStatistics.cs" Link="MethodStatistics.cs" />
     <Compile Include="../../src/Sounding/CallTree.cs" Link="CallTree.cs" />
     <Compile Include="../../src/Sounding/InvocationHistory.cs" Link="InvocationHistory.cs" />

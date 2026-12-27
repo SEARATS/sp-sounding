@@ -326,6 +326,12 @@ try
         return 0;
     }
 
+    if (args[0] == "--hitch")
+    {
+        HitchFixture.Run();
+        return 0;
+    }
+
     if (args[0] == "--hot-path")
     {
         HotPathFixture.Run();
@@ -376,6 +382,7 @@ try
     MethodStatisticsFixture.Run();
     CallTreeFixture.Run();
     HotPathFixture.Run();
+    HitchFixture.Run();
     BroadDiscoveryFixture.Run();
     BroadDiscoveryFixture.RunFocused();
     BroadDiscoveryFixture.RunBatches();

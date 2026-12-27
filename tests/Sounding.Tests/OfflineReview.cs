@@ -112,13 +112,36 @@ internal static class OfflineReview
                     saved.Exclusive && !review.Inspect(ViewCommand.Scope)) return 2;
                 var evidence = recovery.Final.Ranking;
                 int lane = saved.Id.Thread == evidence.MainThread ? -1 : saved.Id.Lane;
-                var result = new ModRanking(evidence, recovery.Final.Frames, review.RankingSlices(), lane, saved.Frame);
+                var result = HitchExplanation.Rank(evidence, recovery.Final.Frames, review.RankingSlices(), lane, saved.Frame);
                 var history = result.Invocations();
                 int index = history.Find(saved);
                 if (index < 0) return 2;
                 Console.WriteLine($"Saved P{saved.Phase:D4} · exclusive {saved.Exclusive} · frame {saved.Frame}\n" +
                     history.Status(review.Frequency, result.Loss, result.Floor));
                 Console.WriteLine(history[index].Title + "\n" + history.Describe(index, review.Frequency));
+                continue;
+            }
+            if (action == "hitch")
+            {
+                if (review.SelectedFrame is not long number || recovery.Final is not { } recording ||
+                    FrameLookup.Find(recording.Frames, number) is not FrameRecord observed) return 2;
+                var scope = review.RankingSlices();
+                var rank = recording.Ranking == null ? null : HitchExplanation.Rank(recording.Ranking, recording.Frames, scope, -1, number);
+                var explanation = new HitchExplanation(observed, scope, rank);
+                Console.WriteLine(explanation.Describe(review.Frequency));
+                if (rank == null || !explanation.Measured.HasValue) continue;
+                var history = rank.Invocations();
+                foreach (var owner in ModRanking.Sort(rank.Mods, RankOrder.Self))
+                {
+                    if (explanation.Lead(owner) is not RankRow lead) continue;
+                    Console.WriteLine($"{owner.Label} {owner.Publication} · " + RankingPanel.Metrics(owner, review.Frequency) +
+                        explanation.Contributor(owner, review.Frequency));
+                    var branch = history.Through(lead);
+                    if (branch.Ties == 0) { Console.WriteLine("Contributor path unavailable."); continue; }
+                    Console.WriteLine($"Contributor path · {branch.Score * (1000.0 / review.Frequency):G7} ms self · {branch.Ties} best");
+                    foreach (int i in branch.Path)
+                        Console.WriteLine(history[i].Title + "\n" + history.Describe(i, review.Frequency));
+                }
                 continue;
             }
             if (action is "mods" or "frame-mods" or "calls" or "frame-calls" or "hot" or "frame-hot" ||
@@ -134,7 +157,7 @@ internal static class OfflineReview
                 foreach (var lane in main.Workers.Keys) Inspect(lane);
                 ModRanking Inspect(int lane)
                 {
-                    var ranking = new ModRanking(source, recovery.Final.Frames, review.RankingSlices(), lane,
+                    var ranking = HitchExplanation.Rank(source, recovery.Final.Frames, review.RankingSlices(), lane,
                         action is "frame-mods" or "frame-calls" or "frame-hot" ? review.SelectedFrame : null);
                     Console.WriteLine($"{(lane < 0 ? "Main" : $"Worker {lane}")} · {ranking.Frames} retained frames · " +
                         $"{ranking.Excluded} excluded · gap {ranking.Gap} · partial {ranking.Partial}");

@@ -150,6 +150,7 @@
                 <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
                     <ContentControl x:Name="HotPath" MinWidth="124" Content="Hot path"/>
                     <ContentControl x:Name="Invocations" MinWidth="138" Content="Invocations"/>
+                    <ContentControl x:Name="ContributorPath" MinWidth="166" Content="Contributor path"/>
                 </StackPanel>
                 <StackPanel x:Name="InvocationActions" Orientation="Horizontal" Visibility="Collapsed" Margin="0,5,0,0">
                     <ContentControl x:Name="InvocationParent" MinWidth="108" Content="Parent"/>
