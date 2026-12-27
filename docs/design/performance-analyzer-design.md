@@ -252,7 +252,7 @@ With control enabled, one installation owner publishes `Sounding/Control/session
 
 The standalone client provides 19 of the [20 planned commands](controls.md#14--approved-v1-command-inventory). For an uncertain outcome, recover the original request before considering another mutation. A known publication failure permits an explicit retry against the same frozen capture. [Automation walkthrough](../guides/integrators.md)
 
-Checkpoints are optional. Seal bounded, cumulative summaries at a consistent cutoff while recording continues. Count skipped, failed, and completed writes separately. Recover completed checkpoints after interruption and report the missing tail. Use [phase accounting](investigation-tasks.md) and [publication rules](storage.md). A measured hitch retains its coverage, heartbeat source, measured contributors, and unexplained interval. Attribute a collection to a frame only with frame-level evidence.
+Checkpoints are optional. Seal bounded, cumulative summaries at a consistent cutoff while recording continues. Count skipped, failed, and completed writes separately. Recover completed checkpoints after interruption and report the missing tail. Use [phase accounting](investigation-tasks.md) and [publication rules](storage.md). For a [selected hitch](later-milestones.md#explaining-one-frame), use the retained frame and invocation evidence to report coverage, heartbeat source, measured contributors, and the unexplained interval. Summary-only checkpoints cannot supply that breakdown. Attribute a collection to a frame only with frame-level evidence.
 
 ## Capture format and external tools
 

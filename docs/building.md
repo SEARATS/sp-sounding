@@ -808,6 +808,23 @@ Use the same six-file package on Windows and Ubuntu/Proton. At the menu, use a s
 3. In a new capture, select a root with one 3 ms child. Append 262,143 zero-tick calls, overwriting only the root. Expect an expired selection, no winner, and a missing parent for the child. Separately stop while the root is open. Its exit and duration stay unavailable, and the final records truncation.
 4. Verify both offline final formats, validate each retail ZIP, and check the capture, generation, thread, lane, sequence, revision, and parent of each selected entry. Reopen recordings from 3.4a, 3.4e, and 3.4f, including earlier loss cases. Keep maximum instrumentation writes and the blind investigation with [#52](https://github.com/SEARATS/sp-sounding/issues/52).
 
+## Check a selected hitch
+
+Run the [hitch fixture](../tests/Sounding.Tests/HitchFixture.cs) and the [heartbeat fixture](../tests/Sounding.Tests/FrameBoundaryFixture.cs) after the Release build. Use the final two commands for the primary and fallback retail recordings.
+
+```powershell
+dotnet run --project tests/Sounding.Tests -c Release --no-build -- --hitch
+dotnet run --project tests/Sounding.Tests -c Release --no-build -- --heartbeat
+dotnet run --project tests/Sounding.Tests -c Release --no-build -- --validate $final --strict
+dotnet run --project tests/Sounding.Tests -c Release --no-build -- --review $final P0001 exclusive slowest hitch frame-hot frame-calls selected-call
+```
+
+For [#51](https://github.com/SEARATS/sp-sounding/issues/51), use one retail rig with the six-file package and separate diagnostic probes. Compare the [panel](guides/user-guide.md#explain-a-hitch) live and frozen with the final originals. Use a 1 kHz session clock and continuous recording.
+
+1. Seed the heartbeat at 100. Close frames at 155 and 225. Repeat with the Update fallback and check the possible one-frame misalignment warning. End P0001 at 155 and exclude its child [110, 120). Require two slices totaling 45 ms. Exclude the 70 ms frame and the 10 ms child call.
+2. Inside [102, 132), measure a child at [105, 125). Both retain 10 ms self. The separate [132, 148) root contributes 16 ms. A 4 ms worker overlaps it. Expect 36 ms measured main-thread work, 9 ms unexplained, and a 20 ms path through the child. Follow the separate 16 ms contributor to its own root. Inspect the child, its parent, Callers, Callees, and Back. Verify the original frame, phase, lane, generation, entry, and parent after reopening.
+3. Separately stop inside an open probe. Expect no supported self winner or remainder, then truncation in the final. Use `--review $final slowest hitch frame-hot` for this recording. Check missing children, overwrite, changed coverage, ties, and both final formats offline. A selected frame with changed coverage can retain individual calls without supporting a winner. Keep [maximum instrumentation](design/later-milestones.md#166--task-34c--io-qualification-at-maximum-instrumentation) separate.
+
 ## Check a focused next-run preset
 
 Run the [offline fixture](../tests/Sounding.Tests/BroadDiscoveryFixture.cs) from a Release build.

@@ -1,6 +1,6 @@
 # Sea Power: Sounding
 
-Sounding helps Sea Power mod authors and testers investigate a slow mission. The development build records what happened around a hitch and [ranks measured mod work](docs/guides/user-guide.md#investigate-a-mod) when you enable method probes.
+Sounding helps Sea Power mod authors and testers investigate a slow mission. The development build records what happened around a hitch. With method probes enabled, [inspect a selected hitch](docs/guides/user-guide.md#explain-a-hitch), compare each contributor’s costliest method, and see how much of the frame remains unexplained.
 
 | Project | Details |
 |---|---|
