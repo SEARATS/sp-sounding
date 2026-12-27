@@ -136,7 +136,9 @@ namespace SeaPower
         internal static InputHandler? Current;
         /// <summary>Simulates the game handler appearing only in a mission.</summary>
         internal static bool InstanceExists(bool log) => Current != null;
-        internal static InputHandler Instance => Current ?? throw new InvalidOperationException("No game input.");
+        internal static bool Quitting;
+        internal static InputHandler? Instance => Quitting ? null :
+            Current ?? throw new InvalidOperationException("No game input.");
         internal bool typingActive;
         internal Noesis.TextBox? typingElement;
     }

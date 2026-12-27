@@ -26,6 +26,7 @@ namespace Sounding
         {
             if (!SeaPower.InputHandler.InstanceExists(false)) return;
             var input = SeaPower.InputHandler.Instance;
+            if (input == null) return;
             input.typingElement = editor;
             input.typingActive = true;
         }
@@ -37,7 +38,8 @@ namespace Sounding
         {
             if (!SeaPower.InputHandler.InstanceExists(false)) return;
             var input = SeaPower.InputHandler.Instance;
-            if (!ReferenceEquals(input.typingElement, editor)) return;
+            // Sea Power can still report an existing singleton while refusing access during quit.
+            if (input == null || !ReferenceEquals(input.typingElement, editor)) return;
             input.typingActive = false;
             input.typingElement = null;
         }

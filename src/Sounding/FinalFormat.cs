@@ -24,6 +24,7 @@ namespace Sounding
         internal static void Write(FrozenCapture capture, CaptureManifest manifest, Action<string, Action<Stream>> save)
         {
             CaptureTables.Write(capture, manifest, save);
+            if (manifest.Ranking != null) RankingFile.Write(manifest.Ranking, manifest.Frequency, save);
             new CheckpointSnapshot(capture, manifest).Write(save);
             save("capabilities.json", output => FinalCapabilities.Write(output, capture, manifest));
         }
@@ -37,6 +38,7 @@ namespace Sounding
                 else json.WriteNull(key);
             }
             json.WriteString("outcome", "completed");
+            if (m.Ranking != null) json.WriteNumber("ranking_version", 1);
             json.WriteString("completion", m.Completion);
             json.WriteNull("checkpoint_sequence");
             Number("checkpoint_interval", m.CheckpointInterval);

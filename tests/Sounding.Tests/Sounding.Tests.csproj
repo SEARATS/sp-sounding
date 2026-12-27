@@ -63,6 +63,10 @@
     <Compile Include="../../src/Sounding/FocusedPreset.cs" Link="FocusedPreset.cs" />
     <Compile Include="../../src/Sounding/FocusedSelection.cs" Link="FocusedSelection.cs" />
     <Compile Include="../../src/Sounding/InvocationTrace.cs" Link="InvocationTrace.cs" />
+    <Compile Include="../../src/Sounding/ProbeEvidence.cs" Link="ProbeEvidence.cs" />
+    <Compile Include="../../src/Sounding/RankingFile.cs" Link="RankingFile.cs" />
+    <Compile Include="../../src/Sounding/ModRanking.cs" Link="ModRanking.cs" />
+    <Compile Include="../../src/Sounding/RankingPanel.cs" Link="RankingPanel.cs" />
     <Compile Include="../../src/Sounding/InvocationTiming.cs" Link="InvocationTiming.cs" />
     <Compile Include="../../src/Sounding/ProbeHook.cs" Link="ProbeHook.cs" />
     <Compile Include="../../src/Sounding/MethodHistory.cs" Link="MethodHistory.cs" />

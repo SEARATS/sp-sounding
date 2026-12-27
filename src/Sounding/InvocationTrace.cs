@@ -15,27 +15,6 @@ using System.Threading;
 
 namespace Sounding
 {
-    /// <summary>Detached evidence for a selected definition. A missing body leaves ownership unavailable.</summary>
-    internal sealed class ProbeMethod
-    {
-        internal readonly (Guid Module, int Token) Key;
-        internal readonly int? Revision;
-        internal readonly OwnershipBasis? Basis;
-        internal readonly string? Owner;
-        internal readonly IReadOnlyList<string?> Candidates;
-
-        /// <summary>Copies names at publication so a later scan cannot relabel either endpoint.</summary>
-        internal ProbeMethod((Guid, int) key, int? revision, CatalogBody? body)
-        {
-            Key = key;
-            Revision = revision;
-            Basis = body?.Ownership.Basis;
-            Owner = body?.Ownership.Owner?.Type.FullName;
-            Candidates = Array.AsReadOnly(body?.Ownership.Candidates.Select(c => c.Type.FullName).ToArray()
-                ?? Array.Empty<string?>());
-        }
-    }
-
     internal sealed class InvocationTrace
     {
         internal const int Capacity = 16 * 1024 * 1024 / 64;
@@ -45,7 +24,13 @@ namespace Sounding
         private readonly long generation;
         private readonly Lane[] lanes;
         private readonly Entry[] pool;
-        private ProbeMethod[] methods;
+        private ProbeMethod?[] methods;
+        private volatile bool publishing;
+        private readonly (Guid, int)[] installed;
+        private readonly List<ProbeRevision> revisions = new List<ProbeRevision>();
+        private readonly int mainThread = Thread.CurrentThread.ManagedThreadId;
+        private readonly long start;
+        private readonly Dictionary<(Guid, int), string> failures;
         private long tickets, overwritten, threadDrops, depthDrops, poolDrops, suppressed, mismatches;
         private int writers, pending, open;
         private volatile bool stopping;
@@ -87,12 +72,15 @@ namespace Sounding
 
         /// <summary>Preallocates one shared pool. The separate calibration needs only its own batch of calls.</summary>
         internal InvocationTrace(CaptureSegment segment, SessionClock clock, IEnumerable<(Guid, int)> keys,
-            int calibrationCalls = 0)
+            int calibrationCalls = 0, Dictionary<(Guid, int), string>? failed = null)
         {
             capture = segment.CaptureId;
             generation = segment.Generation;
             Clock = clock;
-            methods = keys.Select(key => new ProbeMethod(key, null, null)).ToArray();
+            start = segment.StartTicks;
+            failures = failed ?? new Dictionary<(Guid, int), string>();
+            installed = keys.ToArray();
+            methods = installed.Select(key => new ProbeMethod(key)).ToArray();
             lanes = new Lane[calibrationCalls == 0 ? MaxThreads : 1];
             for (int i = 0; i < lanes.Length; i++) lanes[i] = new Lane();
             pool = new Entry[calibrationCalls == 0 ? Capacity : calibrationCalls];
@@ -110,17 +98,32 @@ namespace Sounding
         internal bool Incomplete => Overwritten != 0 || ThreadDrops != 0 || DepthDrops != 0 ||
             PoolDrops != 0 || Suppressed != 0 || Mismatches != 0 || Truncated != 0;
 
-        /// <summary>Rebinds the entire plan in one publication, including definitions absent from this scan.</summary>
-        internal void Publish(MethodCatalog catalog)
+        /// <summary>Changes admission and ownership together without replacing a hook under an open call.</summary>
+        /// <param name="catalog">A newer registration snapshot.</param>
+        /// <param name="active">Ordered subset of installed keys, or null for the full installation.</param>
+        internal void Publish(MethodCatalog catalog, (Guid, int)[]? active = null)
         {
-            var bodies = catalog.Bodies.ToDictionary(body => body.Identity.Key);
-            var next = methods.Select(method =>
+            if (revisions.Count == 64) throw new InvalidOperationException("Probe revision limit reached.");
+            var previous = revisions.LastOrDefault();
+            var revision = ProbeRevision.Create(catalog, active ?? installed, failures, previous);
+            var bindings = revision.Methods.Where(m => m.Failure == null).ToDictionary(m => m.Key);
+            var next = installed.Select(key => bindings.TryGetValue(key, out var m) ? m : null).ToArray();
+            if (next.Count(m => m != null) != bindings.Count)
+                throw new ArgumentException("Coverage requires installed probes.", nameof(active));
+            revisions.Add(revision);
+            // Avoid admitting an old binding after the new clock boundary on a concurrent worker.
+            publishing = true;
+            try
             {
-                bodies.TryGetValue(method.Key, out var body);
-                return new ProbeMethod(method.Key, catalog.Revision, body);
-            }).ToArray();
-            Volatile.Write(ref methods, next);
+                revision.Start = previous == null ? start : Clock.ReadTicks();
+                Volatile.Write(ref methods, next);
+            }
+            finally { publishing = false; }
         }
+
+        /// <summary>Exposes the original entry evidence and execution lane without copying the ring.</summary>
+        internal ProbeEvidence? Evidence => revisions.Count == 0 ? null :
+            new ProbeEvidence(capture, generation, mainThread, revisions, Read, () => Incomplete);
 
         /// <summary>Acquires permission for one short publication, never for the instrumented body or clock.</summary>
         internal bool TryBeginWrite()
@@ -153,14 +156,15 @@ namespace Sounding
         /// <summary>Samples the binding and clock before acquiring write access to this generation.</summary>
         internal void Enter(ProbeCounts counts, ref ProbeCall call)
         {
-            ProbeMethod[] current;
+            ProbeMethod?[] current;
             do
             {
                 current = Volatile.Read(ref methods);
                 call.Start = Clock.ReadTicks();
-            } while (current != Volatile.Read(ref methods));
+            } while (publishing || current != Volatile.Read(ref methods));
 
-            if (!TryBeginWrite()) return;
+            var method = current[counts.Slot];
+            if (method == null || !TryBeginWrite()) return;
             try
             {
                 if (stopping) return;
@@ -173,7 +177,7 @@ namespace Sounding
                 {
                     if (!lanes[i].Owns(thread)) continue;
                     call.Lane = i;
-                    Push(lanes[i], current[counts.Slot], ref call);
+                    Push(lanes[i], method, ref call);
                     return;
                 }
                 call.Lane = -1;

@@ -67,8 +67,16 @@ internal static class PanelFixture
             input.typingElement = new Noesis.TextBox();
             EditorCapture.Release(home);
             Check(input.typingActive && input.typingElement != null, "Unload cleared another window's editor.");
+            SeaPower.InputHandler.Quitting = true;
+            EditorCapture.Acquire(home);
+            EditorCapture.Release(home);
+            Check(input.typingActive && input.typingElement != home, "Quit changed an inaccessible typing guard.");
         }
-        finally { SeaPower.InputHandler.Current = null; }
+        finally
+        {
+            SeaPower.InputHandler.Quitting = false;
+            SeaPower.InputHandler.Current = null;
+        }
         EditorCapture.Release(home);
     }
 

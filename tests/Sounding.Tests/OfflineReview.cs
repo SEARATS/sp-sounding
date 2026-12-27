@@ -100,6 +100,34 @@ internal static class OfflineReview
         int budget = 60;
         foreach (string action in actions)
         {
+            if (action is "mods" or "frame-mods")
+            {
+                if (recovery.Final?.Ranking is not { } source)
+                {
+                    Console.WriteLine("No retained method evidence in this recording.");
+                    continue;
+                }
+                if (action == "frame-mods" && !review.SelectedFrame.HasValue) return 2;
+                var main = Inspect(-1);
+                foreach (var lane in main.Workers.Keys) Inspect(lane);
+                ModRanking Inspect(int lane)
+                {
+                    var ranking = new ModRanking(source, recovery.Final.Frames, review.RankingSlices(), lane,
+                        action == "frame-mods" ? review.SelectedFrame : null);
+                    Console.WriteLine($"{(lane < 0 ? "Main" : $"Worker {lane}")} · {ranking.Frames} retained frames · " +
+                        $"{ranking.Excluded} excluded · gap {ranking.Gap} · partial {ranking.Partial}");
+                    foreach (var row in ModRanking.Sort(ranking.Mods, RankOrder.Self))
+                    {
+                        Console.WriteLine($"{row.Label} {row.Publication}/C{row.Revision.Coverage} " +
+                            $"· {row.Frames} frames · " + RankingPanel.Metrics(row, review.Frequency));
+                        foreach (var method in ModRanking.Sort(row.Methods, RankOrder.Self))
+                            Console.WriteLine($"    {method.Label} · {method.Method!.Basis} · " +
+                                RankingPanel.Metrics(method, review.Frequency));
+                    }
+                    return ranking;
+                }
+                continue;
+            }
             if (action is "original" or "annotated")
             {
                 review.Annotated = action == "annotated" && review.Notes != null;

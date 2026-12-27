@@ -734,7 +734,21 @@ dotnet run --project tests/Sounding.Tests -c Release --no-build -- --broad-disco
 
 Expect identical one-per-mod rounds across 100 shuffled catalogs and budgets of 0, 2, 6, and 256. At the cap, the fixture presents 257 eligible bodies. It attempts 256 installations, records one budget exclusion and one install failure, retains two observed bodies including a truncated entry, and reports 253 installed bodies with zero observed calls. Verify that mods with zero eligible bodies remain present, a later catalog revision leaves the arm-time report intact, an empty pass skips calibration, and cancellation and re-arm release all hooks.
 
-The development option is `[Recording] BroadDiscovery = true` in `BepInEx/config/dev.sewerlabs.sounding.cfg`. Restart, then use manual Arm from the panel or shortcut. After Stop or a completed Freeze, look for `Sounding broad discovery` in `BepInEx/LogOutput.log`. Rows include mods with no probes and label an incomplete catalog's eligible counts as lower bounds. The setting defaults to false. External Control continues to use its existing recording options. Coverage is in memory and the log for 3.3a. Retail costs, per-window ranking, and export coverage have separate acceptance tasks.
+The development option is `[Recording] BroadDiscovery = true` in `BepInEx/config/dev.sewerlabs.sounding.cfg`. Restart, then use manual Arm from the panel or shortcut. After Stop or a completed Freeze, look for `Sounding broad discovery` in `BepInEx/LogOutput.log`. Rows include mods with no probes and label an incomplete catalog's eligible counts as lower bounds. The setting defaults to false. External Control continues to use its existing recording options. Coverage is in memory and the log for 3.3a. The [3.4a fixture](#check-mod-ranking) checks per-window ranking and exported evidence.
+
+## Check mod ranking
+
+Run the [3.4a fixture](../tests/Sounding.Tests/RankingFixture.cs) after the Release build. Use the last two commands on a final recording with a phase named `P0001` by the recorder.
+
+```powershell
+dotnet run --project tests/Sounding.Tests -c Release --no-build -- --ranking
+dotnet run --project tests/Sounding.Tests -c Release --no-build -- --review '<final>' P0001 mods exclusive mods
+dotnet run --project tests/Sounding.Tests -c Release --no-build -- --review '<final>' P0001 slowest frame-mods
+```
+
+Expect four parent frames, three Exclusive frames, eight ticks for the original owner, three and five ticks for the shared helper, and two ticks on a separate worker. The unchanged set spans three frames, including an idle frame. The helper costs 8/3 ticks per frame Inclusive and 5/2 Exclusive. Check both final formats and the same selections before and after Stop. The separate clipping case counts one entry and 16 ticks across disjoint slices. Missing children withhold self time. A baseline, an older recording without this evidence, or a summary checkpoint reports no retained method evidence.
+
+For a retail check, use one rig and the [Mods workflow](guides/user-guide.md#investigate-a-mod). Include two diagnostic entries, a helper initially claimed by one entry, and a worker. Keep the helper open while adding the second claim. Rescan, expand, reorder, and clear admission to the installed hooks. Include frames without calls and an Exclusive phase with a child. Check the original and later target lists, coverage periods, and parent references in the exported originals against the live and frozen rows. Verify the final checksums and reopen with the same selections. Keep the fixture outside the package.
 
 ## Check a focused next-run preset
 

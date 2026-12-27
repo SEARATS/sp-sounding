@@ -70,6 +70,27 @@ namespace Sounding
         internal bool Collapsed(int number) => collapsed[number - 1];
         internal bool ScopeReady => Phase == measuredPhase && Exclusive == measuredExclusive;
         internal long? SelectedFrame => !ScopeReady || selected < 0 ? (long?)null : eligible[selected];
+
+        /// <summary>Returns original half-open phase slices independently of tree expansion or edited labels.</summary>
+        internal List<(long Start, long End)> RankingSlices()
+        {
+            var slices = new List<(long, long)>();
+            if (!(Current is Row parent))
+            {
+                slices.Add((long.MinValue, long.MaxValue));
+                return slices;
+            }
+            long cursor = parent.Start.Marker.Ticks;
+            for (int i = Phase; Exclusive && i < count && rows[i].Start.Depth > parent.Start.Depth; i++)
+            {
+                if (rows[i].Start.Depth != parent.Start.Depth + 1) continue;
+                long begin = rows[i].Start.Marker.Ticks;
+                if (begin > cursor) slices.Add((cursor, begin));
+                cursor = rows[i].Through;
+            }
+            if (parent.Through > cursor) slices.Add((cursor, parent.Through));
+            return slices;
+        }
         internal long? Slowest => !ScopeReady || retained == 0 ? (long?)null : eligible[worst];
         internal bool CanPrevious => ScopeReady && selected > 0;
         internal bool CanNext => ScopeReady && selected >= 0 && selected + 1 < retained;

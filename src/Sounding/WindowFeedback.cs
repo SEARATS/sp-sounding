@@ -74,7 +74,7 @@ namespace Sounding
     {
         internal object Binding { get; private set; } = new object();
         internal bool Attached => visible && !Detached && !Retired && Window.IsLoaded && Window.IsVisible;
-        private (bool Phases, bool Review, bool Notes, bool Annotated) page;
+        private (bool Phases, bool Review, bool Notes, bool Annotated, bool Mods) page;
         private bool painting;
         private int changed;
         private string[]? edits;
@@ -89,13 +89,13 @@ namespace Sounding
 
         /// <summary>Checks the page and editable identity last made visible on this attachment.</summary>
         internal bool Matches(CapturePanel model) =>
-            page == (model.PhasesTab, model.Reviewing, model.NotesTab, model.Review.Annotated) &&
+            page == (model.PhasesTab, model.Reviewing, model.NotesTab, model.Review.Annotated, model.ModsTab) &&
             (!model.NotesTab || paintedNote == model.NoteId) && ConfirmationId == model.ConfirmationId;
 
         /// <summary>Populates a current page before accepting input against its targets.</summary>
         internal void Present(CapturePanel model, CaptureSession session, bool full)
         {
-            var targetPage = (model.PhasesTab, model.Reviewing, model.NotesTab, model.Review.Annotated);
+            var targetPage = (model.PhasesTab, model.Reviewing, model.NotesTab, model.Review.Annotated, model.ModsTab);
             var changes = model.Feedback;
             if (!full)
             {

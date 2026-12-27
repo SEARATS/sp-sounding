@@ -204,6 +204,18 @@ namespace Sounding
         internal RecordingMode ManualMode { get; set; }
         internal RecordingMode Mode { get; private set; }
         internal bool ManualBroadDiscovery { get; set; }
+        private FocusedPreset? nextBatch;
+        internal string? NextMod { get; private set; }
+
+        /// <summary>Queues or clears one manual whole-mod batch without changing the configured preset.</summary>
+        internal void ProfileNext(string? mod)
+        {
+            if (External || methodCatalog == null || !IsSampling && Frozen == null) return;
+            if (mod != null && (!FocusedSelection.ValidMod(mod) || !methodCatalog.Bodies.Any(body =>
+                body.Ownership.Owner?.Aliases.Any(alias => alias.Guid == mod) == true))) return;
+            nextBatch = mod == null ? null : FocusedPreset.CreateBatch(methodCatalog, mod, 1);
+            NextMod = mod;
+        }
         private FocusedPreset? focusedPreset;
         private MethodInfo[]? focusedTargets;
         private Action<string>? focusedLog;
@@ -225,6 +237,15 @@ namespace Sounding
         /// <param name="empty">Offline calibration stand-in when the plan selects probes. Leave null in the player.</param>
         internal void StartCapture(Action? empty)
         {
+            if (nextBatch != null && methodCatalog != null)
+            {
+                var targets = nextBatch.Match(methodCatalog, null);
+                StartCapture(false, ManualMode, ManualCheckpoints, targets: targets.Length == 0 ? null : targets,
+                    empty: empty, focused: nextBatch);
+                nextBatch = null;
+                NextMod = null;
+                return;
+            }
             if (focusedPreset != null)
             {
                 StartCapture(false, ManualMode, ManualCheckpoints,
@@ -255,6 +276,7 @@ namespace Sounding
         }
 
         private ProbeRun? probes;
+        internal ProbeEvidence? RankingEvidence => Frozen?.Invocations?.Evidence ?? probes?.Trace.Evidence;
         private InvocationTrace? closingTrace;
         private MethodCatalog? methodCatalog;
         private BroadPlan? broadPlan;

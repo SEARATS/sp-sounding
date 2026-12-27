@@ -66,7 +66,7 @@ namespace Sounding
         }
 
         /// <summary>Uses a running registry identity when present, then ordinal order within equally supported aliases.</summary>
-        private static string ModGuid(CatalogEntry entry) => entry.Aliases
+        internal static string ModGuid(CatalogEntry entry) => entry.Aliases
             .OrderByDescending(alias => alias.Source == "BepInEx instance")
             .ThenByDescending(alias => alias.Running == true)
             .ThenBy(alias => alias.Guid, StringComparer.Ordinal).First().Guid;

@@ -72,6 +72,7 @@ namespace Sounding
             {
                 pendingFeedback |= PanelFeedback.Page;
                 NotesTab = true;
+                ModsTab = false;
                 PhasesTab = false;
                 editingBookmark = Review.Phase == 0;
                 Review.Annotated = true;

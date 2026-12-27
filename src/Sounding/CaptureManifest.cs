@@ -57,6 +57,7 @@ namespace Sounding
     {
         internal ProbeCalibration? Calibration;
         internal MethodHistory? Methods { get; private set; }
+        internal ProbeEvidence? Ranking { get; private set; }
         [DataMember(Name = "schema_major", IsRequired = true)] internal int Major = 1;
         [DataMember(Name = "schema_minor", IsRequired = true)] internal int Minor = 1;
         [DataMember(Name = "session_id", IsRequired = true)] internal string SessionId = "";
@@ -169,6 +170,7 @@ namespace Sounding
                 Anchor = clock.UtcAnchor.ToString("O", CultureInfo.InvariantCulture),
                 Calibration = data.History.Calibration,
                 Methods = data.Methods,
+                Ranking = data.Invocations?.Evidence,
                 Start = data.StartTicks, StartUs = clock.ToMicroseconds(data.StartTicks),
                 End = data.CutoffTicks, EndUs = clock.ToMicroseconds(data.CutoffTicks),
                 Completion = data.Completion.ToString(), Trigger = data.Trigger?.ToString(),

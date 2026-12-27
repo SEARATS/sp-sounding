@@ -856,3 +856,24 @@ For [#118](https://github.com/SEARATS/sp-sounding/issues/118) and [PR #210](http
 The corrected reader validated the same 263 guest and 321 host rows and both close receipts. The 45 synthetic cases included fractional limits, malformed counters, broken continuity, stale samples, isolation, and altered receipts. Only the accepted numeric types changed. The guest used a different 5.1 patch level during the [closed visit](#stage-b-windows-visit-stopped-before-launch). Both guests stayed off for this comparison. The [Stage B record](planned-tests.md#windows-rendering-investigation-for-118) separates this rehearsal from the subsequent two-launch comparison.
 
 Local base `f21b1600924d4e8ad591c5d0455963d75be7b80b`. Reader SHA-256 `bcdfab8057d07fcfe6064d10ddbb867234c55cf00543472a4d105168296a1dba`. The offline harness initially failed. Only the corrected invocations supplied the counts above.
+
+## 3.4a · Mod ranking and method drill-down
+
+[#50](https://github.com/SEARATS/sp-sounding/issues/50) · [PR #211](https://github.com/SEARATS/sp-sounding/pull/211) · [Build and fixture](../building.md#check-mod-ranking) · [User workflow](../guides/user-guide.md#investigate-a-mod)
+
+We tested the code in `17086812ef2039c0bcba2e4051b9215c20ae9729` on top of `78d24c561d1ba0e7887918bfa2e946bb67cc0063`. The Release build and six-file Workshop package passed without warnings. Sounding 0.3.15.2 DLL SHA-256 was `04de65b5f2874149a6ca844d3cd209d7c41bb98640d698124c1ad9e815b4ecc7`.
+
+**Offline.** The [ranking fixture](../../tests/Sounding.Tests/RankingFixture.cs) matched live, frozen, directory, and ZIP review. We counted four Inclusive and three Exclusive frames. The direct owner had eight ticks. The shared helper averaged 8/3 and 5/2 ticks per covered frame, respectively, including the idle frame. Two worker ticks stayed separate. Disjoint clipping produced 16 ticks and one entry. Separate cases covered unresolved work, a changed owner with unchanged probe keys, missing children, failed installation, invalid references, and the next manual batch.
+
+**Windows retail.** Sea Power 0.9.3-261116, x64 player, Windows 11 build 26300, BepInEx 5.4.23.2, HarmonyX 2.9.0, Keel 0.9.1, bundled Controls 0.4.0, and neither optional UI mod. Scripts SHA-256 was `5e9d1a19fb48fefdc1647eeab028021085dc3f34d6151591ec2c6865503a8b44`. A private two-entry diagnostic drove the panel model at the main menu in Continuous mode. We checked rendered rows, then compared the ten original digests, frame boundaries, and invocation records with strict validation and offline review. The final ZIP SHA-256 was `95a677cbe334120719ad1f1f141d58ace8b9450a422f7a5da89476b45adfd51e`.
+
+| Measured row | Self ticks at 10 MHz | Inclusive frames | Exclusive frames | Worst ms and frame |
+| --- | ---: | ---: | ---: | --- |
+| Original owner · helper | 23,059 | 120 | 120 | 2.3059 on 145 |
+| Shared helper | 40,309 | 143 | 97 | 4.0309 on 361 |
+| Original owner · second method | 17,099 | 143 | 97 | 1.7099 on 361 |
+| Worker lane 1 · second method | 16,887 | 143 | 97 | 1.6887 on 361 |
+
+One entry contributed to each row. Inclusive scope admitted 263 frames and excluded one transition. Exclusive scope admitted 217 across two intervals. The shared helper had one eligible, one instrumented, and one observed body. Its measured average rose from 0.0282 to 0.0416 ms/frame when the nested phase was excluded. Its worst cost stayed fixed. For [#40](https://github.com/SEARATS/sp-sounding/issues/40), a real Harmony call retained its original claim and single target while a nested call picked up both candidates and both targets. The five catalog revisions used coverage epochs 1, 2, 3, 3, and 4. Swapping slots preserved coverage. Clearing admission produced no further entry.
+
+**Cost and limitations.** Compared with 0.3.14.11, explicit arm allocation rose by 424 bytes to 18,955,264. Both runs allocated zero managed bytes in 10,000 warmed callback pairs and 4,117,168 bytes reducing 11,000 entries. A separate visible 10,000-entry ranking took 1.703 ms and 9,512 managed bytes in one host observation. The inactive tab ran zero reductions. The first 0.3.15.1 attempt froze on a deliberate rescan hitch. Both early exits exposed a missing input handler during quit. The guard passed offline and the 0.3.15.2 retest released controls cleanly with the panel open. This menu check provides no mission pacing, Proton, blind investigation, or maximum-write qualification. [#52](https://github.com/SEARATS/sp-sounding/issues/52) remains open.
