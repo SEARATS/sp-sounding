@@ -51,6 +51,7 @@ namespace Sounding
         /// <param name="selectedFrame">Retained frame number to reopen, or null for no selection.</param>
         /// <param name="cancellation">Checked once by the worker before it starts the export.</param>
         /// <param name="controller">Owning controller GUID, or null for manual ownership.</param>
+        /// <param name="invocation">Optional retained call and review scope pinned at export time.</param>
         /// <returns>A task that yields the published directory or ZIP path after the writer returns its lease.</returns>
         /// <exception cref="InvalidOperationException">The slot is busy, the capture is unavailable, or the controller differs from the owner.</exception>
         /// <remarks>
@@ -59,7 +60,8 @@ namespace Sounding
         /// after the recording becomes visible.
         /// </remarks>
         internal Task<string> ExportAsync(CaptureSession session, Guid id, string bepInExRoot, string scenario,
-            long? selectedFrame = null, CancellationToken cancellation = default, Guid? controller = null)
+            long? selectedFrame = null, CancellationToken cancellation = default, Guid? controller = null,
+            InvocationSelection? invocation = null)
         {
             var completion = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
             if (!TryReserve())
@@ -108,7 +110,7 @@ namespace Sounding
                     if (!cancellation.IsCancellationRequested)
                     {
                         var data = lease!.Data;
-                        result = Publish(data, bepInExRoot, data.Scenario ?? scenario, selectedFrame);
+                        result = Publish(data, bepInExRoot, data.Scenario ?? scenario, selectedFrame, invocation);
                         data.PublishedPath = result;
                         data.ExportError = null;
                         data.ExportNative = null;
@@ -129,13 +131,17 @@ namespace Sounding
         }
 
         /// <summary>Stages the recording beside its destination and checks for conflicts again before renaming it.</summary>
-        private string Publish(FrozenCapture capture, string root, string scenario, long? selectedFrame)
+        private string Publish(FrozenCapture capture, string root, string scenario, long? selectedFrame,
+            InvocationSelection? invocation)
         {
             if (!Path.IsPathFullyQualified(root)) throw new ArgumentException("Use an absolute BepInEx root.", nameof(root));
             var last = capture.LastSegment;
             string parent = capture.Destination?.SessionDirectory ??
                 Path.Combine(root, "PerformanceAnalyzer", "Captures", last.SessionId.ToString("N"));
             var manifest = CaptureManifest.Create(capture, scenario, selectedFrame);
+            if (manifest.Ranking != null && invocation is InvocationSelection target &&
+                (!target.Frame.HasValue || FrameLookup.Find(capture.History.Frames, target.Frame.Value).HasValue))
+                manifest.Ranking.Selection = target;
             string stamp = CaptureDirectory.Timestamp(capture.Timebase.UtcAnchor, manifest.StartUs);
             bool compressed = capture.Format == CaptureFormat.Compressed;
             string plain = capture.Destination?.FinalPath ?? Path.Combine(parent, stamp + "_" + manifest.CaptureId);

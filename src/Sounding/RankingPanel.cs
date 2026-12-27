@@ -28,9 +28,22 @@ namespace Sounding
         internal CallNode? Focus { get; private set; }
         internal RankRow? Method { get; private set; }
         internal string? CallStatus { get; private set; }
-        internal int Visible => View.HasValue ? Paths.Length : Rows.Length;
-        private readonly List<(CallView? View, ProbeMethod? Method, CallNode? Path, int Offset)> trail =
-            new List<(CallView?, ProbeMethod?, CallNode?, int)>();
+        internal int Visible => !View.HasValue || View == CallView.Method ? Rows.Length : Browsing ? Shown : Paths.Length;
+        internal bool Browsing => View == CallView.HotPath || View == CallView.Invocations ||
+            View == CallView.Invocation || View == CallView.Method;
+        internal InvocationHistory? History { get; private set; }
+        internal int[] Entries { get; } = new int[PageSize];
+        internal int Shown { get; private set; }
+        internal int Current { get; private set; } = -1;
+        internal InvocationSelection? Bookmark => View == CallView.Invocation && Current >= 0 ? entry : null;
+        // Keep numeric history separate from the measured pool and reuse the same bounded pages.
+        private readonly List<RetainedCall[]> blocks = new List<RetainedCall[]>();
+        private readonly List<int> matches = new List<int>();
+        private (InvocationHistory? Source, int Parent, RankRow? Method) filter;
+        private InvocationSelection? entry;
+        private readonly List<(CallView? View, ProbeMethod? Method, CallNode? Path, int Offset,
+            InvocationSelection? Entry, long? Frame, string? Owner)> trail =
+            new List<(CallView?, ProbeMethod?, CallNode?, int, InvocationSelection?, long?, string?)>();
         private CallNode? path;
         private ProbeMethod? definition;
         private string? selection;
@@ -43,6 +56,9 @@ namespace Sounding
         {
             Result = null;
             ClearCalls();
+            blocks.Clear();
+            filter = default;
+            matches.Clear();
             Selected = null;
             selection = null;
             Rows = Array.Empty<RankRow>();
@@ -61,8 +77,11 @@ namespace Sounding
             if (held != null && frozen && Result != null && phase == review.Phase &&
                 exclusive == review.Exclusive && Result.Frame == number && Result.Lane == Lane)
             {
-                if (View.HasValue && CallStatus == null) CallPage(Result.Calls(), review.Frequency);
-                else if (Selected != null && Rows.Any(row => row.Timing == null)) Result.Measure(Rows, review.Frequency);
+                if (CallStatus == null || View == CallView.Method && Rows.Any(row => row.Timing == null))
+                {
+                    if (Browsing) Page();
+                    Inspect(Result, review.Frequency, true);
+                }
                 return;
             }
             var source = session.RankingEvidence;
@@ -78,9 +97,9 @@ namespace Sounding
             frozen = held != null;
             Result = new ModRanking(source, frames, review.RankingSlices(), Lane, number);
             Reductions++;
+            filter = default;
             Page();
-            if (View.HasValue) CallPage(Result.Calls(), review.Frequency);
-            else if (Selected != null) Result.Measure(Rows, review.Frequency);
+            Inspect(Result, review.Frequency, true);
         }
 
         /// <summary>Changes only navigation state between shared paints. Never map a stale click by position.</summary>
@@ -99,6 +118,33 @@ namespace Sounding
                 Lane = Result.Workers.Keys.Where(slot => slot > Lane).DefaultIfEmpty(-1).First();
                 Result = null;
             }
+            else if (Result != null && command == ViewCommand.HotPath)
+                Navigate(CallView.HotPath, null, null);
+            else if (Result != null && command == ViewCommand.Invocations)
+            {
+                var method = View == CallView.Invocations ? null : Method ?? Focus?.Row;
+                Navigate(CallView.Invocations, method?.Method, null);
+                if (method != null) selection = method.Mod!.Id;
+            }
+            else if (History != null && Current >= 0 && command >= ViewCommand.InvocationParent &&
+                command <= ViewCommand.InvocationFrame && History.Target(Current) == target)
+            {
+                var current = History[Current];
+                if (command == ViewCommand.InvocationParent && current.ParentIndex >= 0)
+                    Navigate(CallView.Invocation, null, null, History.Select(current.ParentIndex, phase, exclusive));
+                else if (command == ViewCommand.InvocationMethod)
+                {
+                    Navigate(CallView.Method, null, null, entry);
+                    selection = current.Row.Mod!.Id;
+                }
+                else if (command == ViewCommand.InvocationFrame && History.Range(Current).First is long number)
+                {
+                    Navigate(CallView.HotPath, null, null);
+                    pinned = number;
+                    SingleFrame = true;
+                    Result = null;
+                }
+            }
             else if (Result != null && command == ViewCommand.CallTree)
                 Navigate(CallView.Tree, null, View == CallView.Tree ? null : Focus);
             else if (Result != null && (command == ViewCommand.Callers || command == ViewCommand.Callees) &&
@@ -113,7 +159,9 @@ namespace Sounding
             else if (command == ViewCommand.RankPrevious && Offset > 0) Offset -= PageSize;
             else if (command == ViewCommand.RankBack && trail.Count != 0)
             {
-                (View, definition, path, Offset) = trail[trail.Count - 1];
+                (View, definition, path, Offset, entry, pinned, selection) = trail[trail.Count - 1];
+                SingleFrame = pinned.HasValue;
+                if (Result?.Frame != pinned) Result = null;
                 trail.RemoveAt(trail.Count - 1);
             }
             else if (command == ViewCommand.RankBack)
@@ -125,7 +173,16 @@ namespace Sounding
                 session.ProfileNext(session.NextMod == Selected.Group ? null : Selected.Group);
             else if (command >= ViewCommand.Rank1 && command <= ViewCommand.Rank4 && Result != null)
             {
-                if (View.HasValue)
+                if (Browsing && View != CallView.Method && History != null)
+                {
+                    for (int i = 0; i < Shown; i++)
+                        if (History.Target(Entries[i]) == target)
+                        {
+                            Navigate(CallView.Invocation, null, null, History.Select(Entries[i], phase, exclusive));
+                            break;
+                        }
+                }
+                else if (View.HasValue && View != CallView.Method)
                 {
                     var node = Paths.FirstOrDefault(n => n.Identity == target);
                     if (node != null)
@@ -143,15 +200,16 @@ namespace Sounding
                 }
             }
             Page();
-            if (View.HasValue && Result?.HasCallTree == true) CallPage(Result.Calls(), review.Frequency);
+            if (Result != null) Inspect(Result, review.Frequency, false);
         }
 
         /// <summary>Saves bounded drill-down history. The initial Back target is the original ranking page.</summary>
-        private void Navigate(CallView view, ProbeMethod? method, CallNode? node)
+        private void Navigate(CallView view, ProbeMethod? method, CallNode? node, InvocationSelection? selected = null)
         {
-            if (View == view && definition == method && path == node) return;
+            if (View == view && definition == method && path == node && entry?.Id == selected?.Id) return;
             if (trail.Count == 128) trail.RemoveAt(1);
-            trail.Add((View, definition, path, Offset));
+            trail.Add((View, definition, path, Offset, entry, pinned, selection));
+            entry = selected;
             View = view;
             definition = method;
             path = node;
@@ -161,7 +219,12 @@ namespace Sounding
         /// <summary>Invalidates a path when another scope, capture, or thread replaces its evidence.</summary>
         private void ClearCalls()
         {
-            if (trail.Count != 0) Offset = trail[0].Offset;
+            if (trail.Count != 0)
+            {
+                Offset = trail[0].Offset;
+                selection = trail[0].Owner;
+            }
+            entry = null;
             trail.Clear();
             View = null;
             path = null;
@@ -173,10 +236,92 @@ namespace Sounding
         private void ClearPage()
         {
             Paths = Array.Empty<CallNode>();
+            History = null;
+            Shown = 0;
+            Current = -1;
             Focus = null;
             Method = null;
             CallStatus = null;
         }
+
+        /// <summary>Refreshes a visible page only at the shared content tick. Clicks can reuse an existing index.</summary>
+        private void Inspect(ModRanking result, long frequency, bool refresh)
+        {
+            if (Browsing)
+            {
+                if (refresh || result.HasInvocations) InvocationPage(result, frequency, refresh);
+            }
+            else if (View.HasValue)
+            {
+                if (refresh || result.HasCallTree) CallPage(result.Calls(), frequency);
+            }
+            else if (refresh && Selected != null && Rows.Any(row => row.Timing == null)) result.Measure(Rows, frequency);
+        }
+
+        /// <summary>Shows one connected chain, a method's entries, or one retained call and its measured children.</summary>
+        private void InvocationPage(ModRanking result, long frequency, bool refresh)
+        {
+            var history = History = result.Invocations(blocks);
+            string scope = phase == 0 ? "Whole capture" : $"P{phase:D4} · {(exclusive ? "Exclusive" : "Inclusive")}";
+            CallStatus = scope + (pinned.HasValue ? $" · frame {pinned}" : "") +
+                (Lane < 0 ? " · Main · " : $" · Worker {Lane} · ") + history.Status(frequency, result.Loss, result.Floor);
+            if (!history.Stable) return;
+            if (pinned.HasValue && !result.Retains(pinned.Value))
+            {
+                CallStatus += $"\nFrame {pinned} expired. Use Back or All frames.";
+                return;
+            }
+            if (entry.HasValue)
+            {
+                Current = history.Find(entry.Value);
+                if (Current < 0)
+                {
+                    CallStatus += $"\nInvocation #{entry.Value.Id.Sequence} expired or overwritten. Use Back.";
+                    return;
+                }
+                var call = history[Current];
+                Method = call.Row;
+                CallStatus += $"\n{call.Title}\n{history.Describe(Current, frequency)}";
+                if (View == CallView.Method)
+                {
+                    Rows = new[] { Method };
+                    if (refresh) result.Measure(Rows, frequency);
+                    Count = 1;
+                    return;
+                }
+            }
+            if (definition != null)
+            {
+                Method = Selected?.Methods.FirstOrDefault(r => r.Method == definition);
+                if (Method == null) { CallStatus += "\nMethod no longer retained."; return; }
+                CallStatus += "\n" + CallNode.Endpoint(definition, Method.Revision.Coverage);
+            }
+            if (View == CallView.HotPath)
+            {
+                Count = history.Hot.Count;
+                ClampPage();
+                for (int i = Offset; i < Count && Shown < PageSize; i++) Entries[Shown++] = history.Hot[i];
+                return;
+            }
+            // Paging never scans the ring. Defer large filter changes to a shared refresh too.
+            if (filter != (history, Current, Method))
+            {
+                if (!refresh && history.Count > 256) { CallStatus = null; return; }
+                matches.Clear();
+                for (int i = 0; i < history.Count; i++)
+                    if (Current >= 0 ? history[i].ParentIndex == Current :
+                        history[i].Visible && (Method == null || history[i].Row == Method)) matches.Add(i);
+                filter = (history, Current, Method);
+            }
+            Count = matches.Count;
+            ClampPage();
+            for (int i = Offset; i < Count && Shown < PageSize; i++) Entries[Shown++] = matches[i];
+            CallStatus += Current >= 0 ? $"\n{Count} retained measured children" :
+                Count == 0 ? "\nNo retained calls in this selection." : "";
+        }
+
+        /// <summary>Keeps the last page in range when a live selection shrinks.</summary>
+        private void ClampPage() => Offset = Math.Min(Offset, Math.Max(0, (Count - 1) / PageSize * PageSize));
 
         /// <summary>Rebinds the exact selected path and exposes only a page of direct children or directed edges.</summary>
         private void CallPage(CallTree tree, long frequency)
@@ -198,7 +343,7 @@ namespace Sounding
                 CallStatus += "\n" + CallNode.Endpoint(Method.Method!, Method.Revision.Coverage);
             var rows = tree.Rows(View!.Value, Method, Focus);
             Count = rows.Count();
-            Offset = Math.Min(Offset, Math.Max(0, (Count - 1) / PageSize * PageSize));
+            ClampPage();
             Paths = rows.Skip(Offset).Take(PageSize).ToArray();
             if (Count == 0) CallStatus += "\n" + (Method?.Method?.Failure ??
                 (View == CallView.Callers ? "No retained measured callers." :
@@ -221,7 +366,7 @@ namespace Sounding
             }
             var all = Selected?.Methods ?? Result?.Mods;
             Count = all?.Count ?? 0;
-            Offset = Math.Min(Offset, Math.Max(0, (Count - 1) / PageSize * PageSize));
+            ClampPage();
             Rows = all == null ? Array.Empty<RankRow>() :
                 ModRanking.Sort(all, Sort).Skip(Offset).Take(PageSize).ToArray();
         }

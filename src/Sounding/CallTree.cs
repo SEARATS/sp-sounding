@@ -16,7 +16,7 @@ using System.Text;
 
 namespace Sounding
 {
-    internal enum CallView { Tree, Callers, Callees }
+    internal enum CallView { Tree, Callers, Callees, HotPath, Invocations, Invocation, Method }
 
     internal sealed class CallNode
     {

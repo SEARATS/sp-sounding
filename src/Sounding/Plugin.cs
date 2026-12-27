@@ -349,7 +349,7 @@ namespace Sounding
                 windows?.FloatingFocus(pendingSource, action) ?? IntPtr.Zero;
             pendingEnd = action == ViewCommand.EndPhase ? windows?.PaintedPhase :
                 action >= ViewCommand.Branch1 && action <= ViewCommand.JumpBookmark ||
-                action >= ViewCommand.Rank1 && action <= ViewCommand.Rank4 ? windows?.ReviewTarget(action) : null;
+                action >= ViewCommand.InvocationParent && action <= ViewCommand.Rank4 ? windows?.ReviewTarget(action) : null;
         }
 
         /// <summary>Paints due data or pending command feedback and isolates failures until the panel shortcut retries.</summary>

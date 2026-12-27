@@ -153,6 +153,7 @@ namespace Sounding
         {
             internal readonly long Sequence, Parent, Start, End, Children;
             internal readonly ProbeMethod Method;
+            internal readonly bool Threw, NearFloor;
 
             /// <summary>Encodes an absent exit in the child count. A live entry has no final child count.</summary>
             internal Sample(Invocation call)
@@ -163,6 +164,8 @@ namespace Sounding
                 End = call.End.GetValueOrDefault();
                 Children = call.End.HasValue ? call.Children : call.Truncated ? -2 : -1;
                 Method = call.Method;
+                Threw = call.Threw;
+                NearFloor = call.NearFloor;
             }
 
             /// <summary>Orders recycled slots by their immutable identity on the selected lane.</summary>
@@ -223,8 +226,9 @@ namespace Sounding
             }
         }
 
-        /// <summary>Feeds either distributions or measured paths from the same ordered lane and interval arithmetic.</summary>
-        private bool Walk(MethodWindow window, Dictionary<RankRow, MethodStatistics>? wanted, double? floor, CallTree? tree)
+        /// <summary>Feeds distributions, grouped paths, or individual entries from the same ordered lane and interval arithmetic.</summary>
+        private bool Walk(MethodWindow window, Dictionary<RankRow, MethodStatistics>? wanted, double? floor,
+            CallTree? tree, InvocationHistory? entries = null)
         {
             var stack = new Level[64];
             int size = 0;
@@ -243,8 +247,13 @@ namespace Sounding
                     if (!end.HasValue) caller.Invalid = true;
                     else caller.ChildTicks += ticks;
                 }
-                if (!overlaps) return;
                 bool validSelf = end.HasValue && !level.Invalid && call.Children == level.Children && level.ChildTicks <= ticks;
+                if (entries != null)
+                {
+                    entries.Close(size, parent, overlaps, whole, ticks, validSelf ? ticks - level.ChildTicks : (long?)null);
+                    return;
+                }
+                if (!overlaps) return;
                 if (tree != null)
                 {
                     level.Path!.Observe(entered, whole, call.Children, ticks, validSelf ? ticks - level.ChildTicks : (long?)null);
@@ -278,6 +287,8 @@ namespace Sounding
                     var parent = size > 0 && stack[size - 1].Call.Sequence == call.Parent ? stack[size - 1].Path : null;
                     path = tree.Bind(parent, call.Method, methods[call.Method], parent == null ? call.Parent : 0);
                 }
+                entries?.Begin(size, call.Sequence, call.Parent, call.Start, call.End, call.Children,
+                    call.Method, methods[call.Method], call.Threw, call.NearFloor);
                 stack[size++] = new Level { Call = call, Path = path };
             }
 
@@ -294,7 +305,11 @@ namespace Sounding
                     if (call.Id.Capture != Capture || call.Id.Generation != Generation) return false;
                     if (Lane < 0 ? call.Id.Thread != evidence.MainThread : call.Id.Lane != Lane ||
                         !Workers.TryGetValue(Lane, out int thread) || call.Id.Thread != thread) continue;
-                    if (selectedLane < 0) selectedLane = call.Id.Lane;
+                    if (selectedLane < 0)
+                    {
+                        selectedLane = call.Id.Lane;
+                        if (entries != null) entries.Lane = selectedLane;
+                    }
                     if (call.Id.Lane != selectedLane) return false;
                     var sample = new Sample(call);
                     if (scratch != null)
@@ -323,7 +338,7 @@ namespace Sounding
                 }
                 else if (!lost && evidence.Incomplete()) return false;
                 while (size != 0) Complete();
-                return true;
+                return entries == null || lost == evidence.Incomplete();
             }
             finally
             {

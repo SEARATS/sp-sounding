@@ -24,7 +24,8 @@ namespace Sounding
         Previous, Next, Worst, Latest, Export, Finish, Takeover, Dismiss, Confirm, Retry, Mode,
         CaptureTab, PhasesTab, BeginPhase, EndPhase, Detection,
         ModsTab, RankLane, RankFrame, RankSort, RankBack, RankPrevious, RankNext, RankProfile,
-        CallTree, Callers, Callees, Rank1, Rank2, Rank3, Rank4,
+        CallTree, Callers, Callees, HotPath, Invocations, InvocationParent, InvocationMethod, InvocationFrame,
+        Rank1, Rank2, Rank3, Rank4,
         ReviewPage, ShowActive, Scope, WholeCapture, EarlierPhases, LaterPhases,
         Branch1, Branch2, Branch3, Branch4, Branch5, Row1, Row2, Row3, Row4, Row5,
         EarlierBookmark, LaterBookmark, JumpBookmark,
@@ -298,7 +299,7 @@ namespace Sounding
         /// <param name="startup">Enabled session whose recorder and views receive the action.</param>
         /// <param name="gate">Current Keel input state. Only Ready permits dispatch.</param>
         /// <param name="exportRoot">Installation root passed to the writer for manual export.</param>
-        /// <param name="pinnedEnd">Displayed phase or bookmark ID, or null when the action supplies no such target.</param>
+        /// <param name="pinnedEnd">Displayed phase, bookmark, ranking, or invocation target, or null when the action supplies none.</param>
         /// <remarks>Dispatch on the game thread. Export starts asynchronously and refresh reports its outcome.</remarks>
         internal void Apply(ViewCommand command, Guid target, StartupSession startup, StartupGate gate,
             string exportRoot, string? pinnedEnd = null)
@@ -504,7 +505,8 @@ namespace Sounding
                     exportId = target;
                     try
                     {
-                        export = writer.ExportAsync(session, target, exportRoot, Scenario, Views.Selected(session)?.Number);
+                        export = writer.ExportAsync(session, target, exportRoot, Scenario, Views.Selected(session)?.Number,
+                            invocation: Ranking.Bookmark);
                         Message = "Writing capture...";
                     }
                     catch (InvalidOperationException error)

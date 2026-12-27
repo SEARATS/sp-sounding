@@ -147,6 +147,15 @@
                     <ContentControl x:Name="Callers" MinWidth="108" Content="Callers"/>
                     <ContentControl x:Name="Callees" MinWidth="108" Content="Callees"/>
                 </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                    <ContentControl x:Name="HotPath" MinWidth="124" Content="Hot path"/>
+                    <ContentControl x:Name="Invocations" MinWidth="138" Content="Invocations"/>
+                </StackPanel>
+                <StackPanel x:Name="InvocationActions" Orientation="Horizontal" Visibility="Collapsed" Margin="0,5,0,0">
+                    <ContentControl x:Name="InvocationParent" MinWidth="108" Content="Parent"/>
+                    <ContentControl x:Name="InvocationMethod" MinWidth="108" Content="Method"/>
+                    <ContentControl x:Name="InvocationFrame" MinWidth="132" Content="First frame"/>
+                </StackPanel>
                 <TextBlock x:Name="RankHeading" Margin="0,9,0,0" TextWrapping="Wrap" Foreground="#E3B584"/>
                 <TextBlock x:Name="RankStatus" Margin="0,3,0,0" TextWrapping="Wrap"/>
                 <ContentControl x:Name="RankProfile" Content="Profile this mod next run" Margin="0,6,0,0"/>
