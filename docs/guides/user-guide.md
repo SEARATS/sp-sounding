@@ -63,6 +63,17 @@ Open **Phases** and choose **Review phases**. Stopping a recording opens this vi
 
 The selection survives hiding, reopening, and transfer to Pop-Out. You can inspect an externally owned capture without taking over. The live overlay continues to show current game timing. For files on disk, use the [offline review fixture](../building.md#check-phase-review). A checkpoint can show statistics without individual frames.
 
+### Investigate a mod
+
+Enable [broad discovery](../building.md#check-broad-discovery) or a [focused preset](../building.md#check-a-focused-next-run-preset) before arming manually. Open **Mods** during the recording or after Stop. A baseline capture has no method timings.
+
+1. Choose the interval in **Phases**. **Mods** uses the same Inclusive or Exclusive choice. **All frames** switches to the selected retained frame. Press the frame button again to return to the interval.
+2. Start with **Main thread**. The first sort shows measured self time in milliseconds per complete covered frame. For example, 12 ms spread over four covered frames gives 3 ms/frame, even if all the work ran in one frame. Its worst frame cost is then 12 ms. Switch the sort to compare calls or worst frame instead. The thread button cycles through measured worker lanes independently.
+3. Check **eligible**, **instrumented**, and **observed** together. These count discovered bodies, successful probes, and distinct bodies entered in this window. A lower bound means discovery was incomplete. A probe can be installed and record zero calls. An unselected or failed method supplies no timing evidence.
+4. Choose **Methods** beside a mod to see its contributing definitions, attribution, and possible patch targets. **All mods** returns to the list. **Shared** and **Unresolved** keep ambiguous work separate. **Profile this mod next run** queues the first [whole-mod batch](../building.md#check-whole-mod-batches) for one manual Arm in this session. **Clear next run** cancels that choice.
+
+Observed self time includes waits and unmeasured callees. A clipped call can contribute time without an entry. Counts refer to entries in the selected frames. **R** identifies the catalog and **C** the coverage period. Read the denominator on each row. The ranking excludes frames that span a change to the probe set or its attribution. Missing trace evidence can make timings unavailable. Use [offline review](../building.md#check-mod-ranking) to inspect an exported capture.
+
 ### Recording numbers in the development build
 
 The panel starts at **Unassigned**. Your first recording gets a short reference such as `S0042-C0001`. The next recording in that session gets `S0042-C0002`, even if you canceled the first. Gaps are normal. Current exports use the short reference in the folder name and keep the full identifiers in the manifest.
