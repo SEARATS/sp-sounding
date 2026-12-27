@@ -233,6 +233,11 @@ internal static class HitchFixture
         Check(mixed.BindingGap && new HitchExplanation(across[1], mixed.Scope, mixed).Measured == null &&
             mixed.Mods.All(row => row.PerFrame == null),
             "Prior publication charged to a new owner.");
+        updated.Start = 52;
+        var changed = HitchExplanation.Rank(prior, across, [(0, 100)], -1, 2);
+        var original = changed.Invocations();
+        Check(changed.Excluded == 1 && original.Score == null && original[0].Self == 6 &&
+            original[0].Binding == a, "Excluded frame supplied a winner or lost the historical call.");
         Console.WriteLine("PASS no probes, empty hitch, end assignment, ties, missing child, open exit, gap, and overwrite");
 
         loss = DetailLoss.None;

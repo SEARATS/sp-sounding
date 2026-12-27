@@ -63,7 +63,11 @@ namespace Sounding
         {
             if (number.HasValue && (!(FrameLookup.Find(frames, number.Value) is FrameRecord frame) ||
                 !ContainsEnd(frame, scope))) scope = Array.Empty<(long, long)>();
-            return new ModRanking(source, frames, scope, lane, number);
+            var ranking = new ModRanking(source, frames, scope, lane, number);
+            // Keep the actual entries across a mid-frame publication, but a frame
+            // excluded for changing coverage cannot support a winning chain.
+            if (number.HasValue && ranking.Excluded != 0) ranking.Partial = true;
+            return ranking;
         }
 
         /// <summary>Applies the same open-left, closed-right assignment as phase frame navigation.</summary>
