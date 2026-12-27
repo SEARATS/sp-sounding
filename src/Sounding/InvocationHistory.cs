@@ -50,6 +50,9 @@ namespace Sounding
         private readonly long origin;
         private readonly (int Index, Candidate Best)[] stack = new (int, Candidate)[64];
         private Candidate best;
+        private RankRow? contributor;
+        private readonly List<int> connected = new List<int>();
+        private Candidate through;
         private bool missing;
         internal int Count { get; private set; }
         internal int Lane = -1;
@@ -126,6 +129,45 @@ namespace Sounding
             if (!stable || missing || ranking.Gap || ranking.Partial || best.Ties == 0) return;
             for (int i = best.Leaf; i >= 0; i = this[i].ParentIndex) Hot.Add(i);
             Hot.Reverse();
+        }
+
+        /// <summary>Allows clicks to page the cached branch without rescanning history between shared refreshes.</summary>
+        internal bool HasPath(RankRow method) => method == contributor;
+
+        /// <summary>Scores actual visible leaves whose measured ancestry includes positive self work by the chosen method.</summary>
+        /// <param name="method">The winning method row from this frame's contributor ranking.</param>
+        /// <returns>The best connected chain, its clipped self ticks, and the number of tied leaves. No path on loss.</returns>
+        internal (IReadOnlyList<int> Path, long Score, int Ties) Through(RankRow method)
+        {
+            if (contributor == method) return (connected, through.Score, through.Ties);
+            connected.Clear();
+            contributor = method;
+            through = default;
+            if (Hot.Count == 0) return (connected, 0, 0);
+            // Preorder keeps the previous visible entry at the top. It is a leaf exactly
+            // when the next entry is not its child. Descend by parent identity, never time.
+            var path = new (int Index, long Score, bool Selected)[64];
+            int depth = 0;
+            for (int i = 0; i <= Count; i++)
+            {
+                if (i < Count && !this[i].Visible) continue;
+                int parent = i < Count ? this[i].ParentIndex : -1;
+                if (depth > 0 && path[depth - 1].Index != parent)
+                {
+                    var leaf = path[depth - 1];
+                    if (leaf.Selected) through.Compare(new Candidate { Leaf = leaf.Index, Score = leaf.Score, Ties = 1 });
+                    while (depth > 0 && path[depth - 1].Index != parent) depth--;
+                }
+                if (i == Count) break;
+                var prefix = depth > 0 ? path[depth - 1] : default;
+                path[depth++] = (i, prefix.Score + this[i].Self, prefix.Selected || this[i].Row == method && this[i].Self > 0);
+            }
+            if (through.Ties > 0)
+            {
+                for (int i = through.Leaf; i >= 0; i = this[i].ParentIndex) connected.Add(i);
+                connected.Reverse();
+            }
+            return (connected, through.Score, through.Ties);
         }
 
         /// <summary>Looks up an exact retained identity, including the physical lane of the original main thread.</summary>

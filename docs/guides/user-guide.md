@@ -67,7 +67,7 @@ The selection survives hiding, reopening, and transfer to Pop-Out. You can inspe
 
 Enable [broad discovery](../building.md#check-broad-discovery) or a [focused preset](../building.md#check-a-focused-next-run-preset) before arming manually. Open **Mods** during the recording or after Stop. A baseline capture has no method timings.
 
-1. Choose the interval in **Phases**. **Mods** uses the same Inclusive or Exclusive choice. **All frames** switches to the selected retained frame. Press the frame button again to return to the interval.
+1. Choose the interval in **Phases**. **Mods** uses the same Inclusive or Exclusive choice. Choose **Selected frame** to inspect one retained frame and **All frames** to return to the interval.
 2. Start with **Main thread**. The first sort shows measured self time in milliseconds per complete covered frame. For example, 12 ms spread over four covered frames gives 3 ms/frame, even if all the work ran in one frame. Its worst frame cost is then 12 ms. Switch the sort to compare calls or worst frame instead. The thread button cycles through measured worker lanes independently.
 3. Check **eligible**, **instrumented**, and **observed** together. These count discovered bodies, successful probes, and distinct bodies entered in this window. A lower bound means discovery was incomplete. A probe can be installed and record zero calls. An unselected or failed method supplies no timing evidence.
 4. Choose **Methods** beside a mod to see its contributing definitions, attribution, and possible patch targets. **All mods** returns to the list. **Shared** and **Unresolved** keep ambiguous work separate. **Profile this mod next run** queues the first [whole-mod batch](../building.md#check-whole-mod-batches) for one manual Arm in this session. **Clear next run** cancels that choice.
@@ -78,6 +78,15 @@ In **Methods**, check the thread, coverage slices, and entry count. **Overlap** 
 
 **Inclusive** counts measured child time. **Observed self** subtracts it and still includes waits and unmeasured callees. A missing child can leave the parent’s inclusive time valid while its self time is unknown. **Retained subset** limits the figures to surviving evidence. A covered method with no entries and no overlapping calls has no mean. Check for failed probes, missing history, and clipped or unfinished calls before drawing conclusions. Use [offline review](../building.md#check-method-statistics) to inspect a final export.
 
+### Explain a hitch
+
+1. In **Phases**, choose the interval and use **Slowest** or the frame controls to select the hitch. In **Mods**, choose **Selected frame**. Confirm the number and tick interval. The recorded heartbeat is either `player_loop_start` or `update_fallback`. The latter can be one frame out of alignment with other observations.
+2. Read **Main** first. In a 55 ms hitch, an **Exclusive** selection might exclude a 10 ms child phase. If the remaining two slices contain 36 ms of measured self time, 9 ms is unexplained. That remainder can include waits, engine work, or unmeasured code. A worker running for 4 ms at the same time does not reduce it.
+3. Check the costliest method beside each contributor. Choose **Methods**, then **Contributor path** for the highest-scoring chain through a contributing call of that method. **Hot path** compares all measured chains on this thread. The two paths can differ. A mod’s total can include several unrelated calls.
+4. Choose **Inspect** on the chain to see an [individual invocation](#inspect-a-measured-invocation). **Parent** and the child rows follow that execution. **Callers** and **Callees** show the method’s grouped paths within the frame. Use **Back** to retrace your steps and **All mods** to return to the hitch contributors. Leave the individual call open at export to [reopen it offline](../building.md#check-a-selected-hitch).
+
+If events are missing, check the reason before drawing conclusions. A ranking or remainder marked unavailable differs from a covered frame with zero measured work. When a pinned frame expires or falls outside the phase, switch to **All frames** and select another retained frame.
+
 ### Trace a call across mods
 
 1. In **Mods**, choose the thread and frame scope. **Call tree** starts at the measured roots. Choose **Expand** to see that path’s immediate measured children. Use **Back** to return one level or **Tree roots** to start again.
@@ -87,7 +96,7 @@ In **Methods**, check the thread, coverage slices, and entry count. **Overlap** 
 
 ### Inspect a measured invocation
 
-1. In **Mods**, select the main thread or a worker. Choose **All frames** to narrow the current phase or capture to the selected frame. A frame containing a hitch works the same way.
+1. In **Mods**, select the main thread or a worker. Choose **Selected frame** to narrow the current phase or capture to the selected frame.
 2. Choose **Hot path**. Sounding highlights one chain of measured calls automatically. Each member contributes only its own time inside the selected intervals. Unmeasured calls and waits can remain in that time. If several paths tie, the first root wins, followed by the earliest sequence at the first difference.
 3. Choose **Inspect** beside a call. Check its entry number, original owner, revision, parent, frame range, and validity. Entry and exit are milliseconds from capture start. Duration covers the entire completed call. Selected inclusive and observed self times reflect the current scope.
 4. Follow **Parent**, inspect one of the listed children, open **Method** for its statistics, or choose **First frame** for the hot path in the first retained frame it touched. Use **Back** to return. **Invocations** lists individual calls for the current method when one is selected. **All invocations** clears that filter. The list shows four entries at a time.
@@ -191,7 +200,7 @@ A session spans one enable of the plugin. It can contain several recordings. The
 
 Select the relevant interval in **Phases**. Inclusive includes its children. Exclusive removes child intervals, which can leave several separate stretches of time. Use **Whole Capture** to clear the selection. Check gaps, missing frames, and completion flags before interpreting a percentile. Select a bookmark or the worst retained frame to open the detail.
 
-**Investigating a hitch.** The development build supports [mod ranking and method statistics](#investigate-a-mod) and [measured call paths](#trace-a-call-across-mods). [Hot path and Invocations](#inspect-a-measured-invocation) follow individual calls. The combined hitch explanation remains planned.
+**Investigating a hitch.** Start with the [selected frame](#explain-a-hitch) and use [mod ranking and method statistics](#investigate-a-mod) and [measured call paths](#trace-a-call-across-mods) to investigate a contributor. The blind investigation and preview checks remain planned.
 
 1. With no known suspect, use **discovery**. In **Mods**, sort by observed main-thread self time per covered frame. Compare eligible, instrumented, and observed counts. Distinguish an unmeasured method from an installed probe that never ran.
 2. Choose a suspect and save a **focused** selection. Restart, confirm the binary and selected methods, and repeat the workload. With more than 256 eligible methods, repeat in batches. Keep each run’s totals separate.

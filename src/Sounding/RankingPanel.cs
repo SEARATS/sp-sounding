@@ -15,6 +15,11 @@ namespace Sounding
     {
         internal const int PageSize = 4;
         internal ModRanking? Result { get; private set; }
+        internal HitchExplanation? Explanation { get; private set; }
+        internal string? FrameStatus { get; private set; }
+        internal RankRow? Lead => !View.HasValue && Selected != null ? Explanation?.Lead(Selected) : null;
+        internal string? ContributorTarget => Lead is RankRow lead ?
+            $"{Result!.Capture:N}/{Result.Generation}/{Lane}/{phase}/{exclusive}/{pinned}/{lead.Id}" : null;
         internal RankRow? Selected { get; private set; }
         internal RankRow[] Rows { get; private set; } = Array.Empty<RankRow>();
         internal int Offset { get; private set; }
@@ -55,6 +60,8 @@ namespace Sounding
         internal void Reset()
         {
             Result = null;
+            Explanation = null;
+            FrameStatus = null;
             ClearCalls();
             blocks.Clear();
             filter = default;
@@ -85,17 +92,19 @@ namespace Sounding
                 return;
             }
             var source = session.RankingEvidence;
-            if (source == null || frames == null || SingleFrame && !number.HasValue)
-            {
-                Result = null;
-                Page();
-                return;
-            }
             if (phase != review.Phase || exclusive != review.Exclusive) ClearCalls();
             phase = review.Phase;
             exclusive = review.Exclusive;
             frozen = held != null;
-            Result = new ModRanking(source, frames, review.RankingSlices(), Lane, number);
+            var scope = review.RankingSlices();
+            Result = source != null && frames != null && (!SingleFrame || number.HasValue) ?
+                HitchExplanation.Rank(source, frames, scope, Lane, number) : null;
+            Explanation = frames != null && number.HasValue && FrameLookup.Find(frames, number.Value) is FrameRecord frame ?
+                new HitchExplanation(frame, scope, Result) : null;
+            FrameStatus = !number.HasValue ? null : Explanation == null ? $"Frame {number} expired. Use All frames." :
+                (phase == 0 ? "Whole capture" : $"P{phase:D4} · {(exclusive ? "Exclusive" : "Inclusive")}") +
+                " · " + Explanation.Describe(review.Frequency);
+            if (Result == null) { Page(); return; }
             Reductions++;
             filter = default;
             Page();
@@ -120,6 +129,8 @@ namespace Sounding
             }
             else if (Result != null && command == ViewCommand.HotPath)
                 Navigate(CallView.HotPath, null, null);
+            else if (Result != null && command == ViewCommand.ContributorPath && Lead is RankRow winner && ContributorTarget == target)
+                Navigate(CallView.HotPath, winner.Method, null);
             else if (Result != null && command == ViewCommand.Invocations)
             {
                 var method = View == CallView.Invocations ? null : Method ?? Focus?.Row;
@@ -149,7 +160,10 @@ namespace Sounding
                 Navigate(CallView.Tree, null, View == CallView.Tree ? null : Focus);
             else if (Result != null && (command == ViewCommand.Callers || command == ViewCommand.Callees) &&
                 (Focus != null || Method != null))
+            {
                 Navigate(command == ViewCommand.Callers ? CallView.Callers : CallView.Callees, Method?.Method, Focus);
+                if (Method != null) selection = Method.Mod!.Id;
+            }
             else if (command == ViewCommand.RankSort && !View.HasValue)
             {
                 Sort = (RankOrder)(((int)Sort + 1) % 3);
@@ -199,6 +213,7 @@ namespace Sounding
                     }
                 }
             }
+            if (Result == null) { Explanation = null; FrameStatus = null; }
             Page();
             if (Result != null) Inspect(Result, review.Frequency, false);
         }
@@ -298,9 +313,24 @@ namespace Sounding
             }
             if (View == CallView.HotPath)
             {
-                Count = history.Hot.Count;
+                IReadOnlyList<int> chain = history.Hot;
+                if (Method != null)
+                {
+                    if (!refresh && !history.HasPath(Method)) { CallStatus = null; return; }
+                    if (Selected == null || Explanation?.Lead(Selected) != Method)
+                    {
+                        CallStatus += "\nContributor unavailable. Use Back.";
+                        return;
+                    }
+                    var branch = history.Through(Method);
+                    chain = branch.Path;
+                    CallStatus += chain.Count == 0 ? "\nContributor path unavailable." :
+                        $"\nContributor path · {branch.Score * (1000.0 / frequency):G7} ms self" +
+                        (branch.Ties > 1 ? $" · {branch.Ties} tied paths" : "");
+                }
+                Count = chain.Count;
                 ClampPage();
-                for (int i = Offset; i < Count && Shown < PageSize; i++) Entries[Shown++] = history.Hot[i];
+                for (int i = Offset; i < Count && Shown < PageSize; i++) Entries[Shown++] = chain[i];
                 return;
             }
             // Paging never scans the ring. Defer large filter changes to a shared refresh too.

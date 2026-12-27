@@ -131,7 +131,7 @@ namespace Sounding
             var owner = tab.Selected;
             s.Caption(ViewCommand.RankLane, tab.Lane < 0 ? "Main thread" : $"Worker lane {tab.Lane}");
             s.Enable(ViewCommand.RankLane, data?.Workers.Count > 0, "No measured worker lanes.");
-            s.Caption(ViewCommand.RankFrame, tab.SingleFrame ? $"Frame {data?.Frame}" : "All frames");
+            s.Caption(ViewCommand.RankFrame, tab.SingleFrame ? "All frames" : "Selected frame");
             s.Enable(ViewCommand.RankFrame, tab.SingleFrame || model.Review.SelectedFrame.HasValue, "Select a retained frame.");
             s.Caption(ViewCommand.RankSort, "Sort by " + tab.Sort);
             bool calls = tab.View.HasValue;
@@ -141,6 +141,9 @@ namespace Sounding
             s.Caption(ViewCommand.CallTree, tab.View == CallView.Tree && tab.Focus != null ? "Tree roots" : "Call tree");
             s.Enable(ViewCommand.CallTree, data != null);
             s.Enable(ViewCommand.HotPath, data != null);
+            var contributor = tab.ContributorTarget;
+            s.ReviewTargets[(int)ViewCommand.ContributorPath] = contributor;
+            s.Enable(ViewCommand.ContributorPath, contributor != null, "Open a measured contributor in Selected frame.");
             s.Enable(ViewCommand.Invocations, data != null);
             s.Caption(ViewCommand.Invocations, tab.View == CallView.Invocations && tab.Method != null ?
                 "All invocations" : "Invocations");
@@ -154,10 +157,11 @@ namespace Sounding
             s.Enable(ViewCommand.InvocationParent, detail && history![current].ParentIndex >= 0, "No retained parent.");
             s.Enable(ViewCommand.InvocationFrame, detail && history!.Range(current).First.HasValue, "No retained frame.");
             s.Enable(ViewCommand.InvocationMethod, detail);
-            bool inspect = tab.Focus != null || tab.Method != null && tab.View != CallView.Invocation;
+            bool inspect = tab.Focus != null || tab.Method != null;
             s.Enable(ViewCommand.Callers, inspect, "Select a method or measured path.");
             s.Enable(ViewCommand.Callees, inspect, "Select a method or measured path.");
             s.Label("RankHeading", calls ? tab.View == CallView.Tree ? "Call tree" :
+                tab.View == CallView.HotPath && tab.Method != null ? "Contributor path" :
                 tab.View == CallView.HotPath ? "Hot path" : tab.View.ToString()! :
                 owner == null ? "Mods · Observed self time" : $"Methods · {owner.Label}");
             string status = data == null ? session.RankingEvidence == null ?
@@ -167,6 +171,8 @@ namespace Sounding
                 (data.Partial ? "\nPartial window or coverage gap." : "") +
                 "\nSelf includes unmeasured calls and waits. Worst is per frame.";
             if (calls) status = tab.CallStatus ?? "Updating measured paths…";
+            else if (tab.FrameStatus != null) status = tab.FrameStatus + "\n" + status +
+                (owner == null ? "" : tab.Explanation?.Contributor(owner, model.Review.Frequency));
             if (session.NextMod != null) status += $"\nNext manual Arm · {session.NextMod}, batch 1";
             s.Label("RankStatus", status);
             s.Element<Button>("RankProfile").Visibility = tab.CanProfile ? Visibility.Visible : Visibility.Collapsed;
@@ -204,6 +210,7 @@ namespace Sounding
                 s.Label($"RankName{i + 1}", $"{row.Label} · {row.Publication} / C{row.Revision.Coverage} · " +
                     $"{row.Frames} {(row.Frames == 1 ? "frame" : "frames")}");
                 string value = RankingPanel.Metrics(row, model.Review.Frequency);
+                if (row.Method == null) value += tab.Explanation?.Contributor(row, model.Review.Frequency);
                 if (row.Method is ProbeMethod m)
                 {
                     value += $"\n{m.Basis ?? OwnershipBasis.Unknown} · {m.Key.Module:N}/{m.Key.Token:x8}";

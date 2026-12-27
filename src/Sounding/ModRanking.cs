@@ -89,6 +89,7 @@ namespace Sounding
         internal readonly List<RankRow> Mods = new List<RankRow>();
         internal readonly SortedDictionary<int, int> Workers = new SortedDictionary<int, int>();
         internal bool Gap, Partial;
+        internal bool BindingGap { get; private set; }
         internal int Frames, Excluded;
         private readonly List<(long Number, long Start, long End, int Binding)> windows =
             new List<(long, long, long, int)>();
@@ -130,8 +131,9 @@ namespace Sounding
             Gap |= source.Incomplete() || lane >= 0 && !Workers.ContainsKey(lane);
             foreach (var row in Mods)
             {
-                row.Gap = Gap;
-                foreach (var child in row.Methods) child.Gap = Gap;
+                // A partial binding cannot support an individual frame's contributor order.
+                row.Gap = Gap || Frame.HasValue && BindingGap;
+                foreach (var child in row.Methods) child.Gap = row.Gap;
             }
         }
 
@@ -238,7 +240,7 @@ namespace Sounding
                         row.Add(w.Number, amount);
                         row.Mod!.Add(w.Number, amount);
                     }
-                    else Partial = true;
+                    else BindingGap = Partial = true;
                 }
                 if (w.End > end) break;
                 cursor++;
