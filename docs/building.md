@@ -790,6 +790,24 @@ On Windows and Ubuntu/Proton, use one six-file package and a separate diagnostic
 4. In a fresh capture, run A with one 3 ms helper, then issue 262,143 zero-tick leaves. The 262,144 retained entries should omit only A. Check the missing parent, surviving cost, and absence of an invented caller.
 5. Compare live, frozen, and reopened rows, verify all ten original digests per ZIP, and recompute the edge counts and timings from the CSV by thread, lane, and sequence. [§167](design/later-milestones.md#167--method-and-caller-analysis) defines the measurement limits.
 
+## Check hot path and invocations
+
+Build Release and run the [offline fixture](../tests/Sounding.Tests/HotPathFixture.cs). Repeat strict validation and review on each retail ZIP. Use `hot` for all measured lanes under the active scope, `frame-hot` for a retained frame, and `invocation:0:6` for sequence 6 in lane 0. `selected-call` restores the call and scope saved at panel export. Older finals without a selection still support inspection when they have invocation evidence.
+
+```powershell
+dotnet run --project tests/Sounding.Tests -c Release --no-build -- --hot-path
+dotnet run --project tests/Sounding.Tests -c Release --no-build -- --validate $final --strict
+dotnet run --project tests/Sounding.Tests -c Release --no-build -- --review $final hot slowest frame-hot selected-call
+dotnet run --project tests/Sounding.Tests -c Release --no-build -- --review $branch P0001 exclusive hot invocation:0:6
+```
+
+Use the same six-file package on Windows and Ubuntu/Proton. At the menu, use a separate diagnostic with real Harmony probes on a 1 kHz recording clock. Compare live, frozen, and reopened evidence with the original CSV and the [measurement rules](design/later-milestones.md#167--method-and-caller-analysis).
+
+1. From tick 100 to 117, give a root 1 ms self. A takes 10 ms including three 3 ms recursive leaves. B takes 6 ms with an overlapping 3 ms worker on another thread. End frames at 106 and 117. Expect root → B at 7 ms over three paths at 5 ms. Exclude a child phase at [105, 108) and check that only the middle leaf disappears. Follow parent, child, method, frame, and Back. Retain sequence 6 in the exclusive parent phase.
+2. From 117 to 129, use 2 ms root self, A with 1 ms self and two 3 ms leaves, and B with 3 ms self. Restrict to frame 3. Expect two tied paths at 6 ms and the earlier leaf selected. Verify the hidden tab stays quiet and an unchanged frozen page reuses its index.
+3. In a new capture, select a root with one 3 ms child. Append 262,143 zero-tick calls, overwriting only the root. Expect an expired selection, no winner, and a missing parent for the child. Separately stop while the root is open. Its exit and duration stay unavailable, and the final records truncation.
+4. Verify both offline final formats, validate each retail ZIP, and check the capture, generation, thread, lane, sequence, revision, and parent of each selected entry. Reopen recordings from 3.4a, 3.4e, and 3.4f, including earlier loss cases. Keep maximum instrumentation writes and the blind investigation with [#52](https://github.com/SEARATS/sp-sounding/issues/52).
+
 ## Check a focused next-run preset
 
 Run the [offline fixture](../tests/Sounding.Tests/BroadDiscoveryFixture.cs) from a Release build.

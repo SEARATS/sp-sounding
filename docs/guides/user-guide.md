@@ -8,7 +8,7 @@
 
 With the game closed, copy the complete [development folder](../building.md#build-stage-and-test) to `Sea Power_Data/StreamingAssets/Sounding/` under the game installation. Keep `Sounding.dll`, `Controls.dll`, `_info.ini`, `LICENSE.txt`, and the two tools under `CLI/` together. Enable Keel and Sounding in the mod manager, restart, and check **Ctrl+Shift+K** for one running Sounding plugin, one Controls & Settings image, and the expected versions. Keel 0.9.0 or newer is the sole separately required mod. Alternative Game Interface and Sea Power Pop-Out are optional. Check your setup against the [tested configurations](../building.md#tested-window-configurations). Public distribution remains planned.
 
-On a fresh 0.3.17.1 profile, hold Backslash and press H to open the panel while the game has focus and Keel’s report is closed. Upgrading preserves [saved shortcuts](#keyboard-reference). Show the overlay for graphs. **Move displays** exposes handles and title bars. Lock them again for click-through during play. Drag each view separately. Use a single placement owner per window. Resetting Sounding’s layout leaves positions managed by another mod alone. When available, Pop-Out supplies the title command to transfer a window and bring it back. On Proton with Pop-Out alone, keep the panel in the main window and avoid the floating indicator’s X.
+On a fresh 0.3.18.1 profile, hold Backslash and press H to open the panel while the game has focus and Keel’s report is closed. Upgrading preserves [saved shortcuts](#keyboard-reference). Show the overlay for graphs. **Move displays** exposes handles and title bars. Lock them again for click-through during play. Drag each view separately. Use a single placement owner per window. Resetting Sounding’s layout leaves positions managed by another mod alone. When available, Pop-Out supplies the title command to transfer a window and bring it back. On Proton with Pop-Out alone, keep the panel in the main window and avoid the floating indicator’s X.
 
 Closing the panel or overlay leaves sampling alone. Closing the recording indicator hides it for this capture. Choose **Show indicator** to restore it. Return to the mission and reopen the panel after leaving a mission screen.
 
@@ -85,6 +85,16 @@ In **Methods**, check the thread, coverage slices, and entry count. **Overlap** 
 3. Read each row from the measured parent to the child. The count and both times belong to the child. For example, a helper called twice from one mod and once from another has separate rows. A recursive call adds another level. Adding a parent’s inclusive cost to the child’s would count that child twice.
 4. Check the owner evidence at each end. **Shared**, candidates, and **Unresolved** flag uncertainty. Unmeasured code can sit between two probes. **Missing parent** means the recorder lost the link. A concurrent worker has a separate tree. Check [the same paths offline](../building.md#check-measured-call-paths) after export.
 
+### Inspect a measured invocation
+
+1. In **Mods**, select the main thread or a worker. Choose **All frames** to narrow the current phase or capture to the selected frame. A frame containing a hitch works the same way.
+2. Choose **Hot path**. Sounding highlights one chain of measured calls automatically. Each member contributes only its own time inside the selected intervals. Unmeasured calls and waits can remain in that time. If several paths tie, the first root wins, followed by the earliest sequence at the first difference.
+3. Choose **Inspect** beside a call. Check its entry number, original owner, revision, parent, frame range, and validity. Entry and exit are milliseconds from capture start. Duration covers the entire completed call. Selected inclusive and observed self times reflect the current scope.
+4. Follow **Parent**, inspect one of the listed children, open **Method** for its statistics, or choose **First frame** for the hot path in the first retained frame it touched. Use **Back** to return. **Invocations** lists individual calls for the current method when one is selected. **All invocations** clears that filter. The list shows four entries at a time.
+5. Leave the call open when exporting the frozen recording. The [offline review](../building.md#check-hot-path-and-invocations) can reopen the selection from the final ZIP or directory.
+
+If history rolls over, the selected call can expire. A new entry in the same slot has a different number. An open or truncated call has no final duration. A missing parent breaks the chain. Missing child evidence can leave inclusive time available while observed self is unknown. With incomplete coverage, check the retained entries individually.
+
 ### Recording numbers in the development build
 
 The panel starts at **Unassigned**. Your first recording gets a short reference such as `S0042-C0001`. The next recording in that session gets `S0042-C0002`, even if you canceled the first. Gaps are normal. Current exports use the short reference in the folder name and keep the full identifiers in the manifest.
@@ -142,7 +152,7 @@ Hold the first physical key, press the second, and release both. For example, ho
 
 The [configuration example](#name-a-recording-and-mark-phases) shows all seven values. After `Backslash+` or `Slash+`, use A–Z, F1–F12, Semicolon, or Quote. A bare key preserves Ctrl+Shift, including a bare Slash or Backslash. Arm and Panel also accept numbers 1–12 for function keys. Use `None` to disable an action. Duplicate chords disable the conflicting actions. Check the BepInEx log for warnings. Other apps, the game, or mods can still respond to a shortcut. The in-game Key Bindings page and automatic conflict checks remain planned for M4.
 
-| Action | Fresh 0.3.17.1 shortcut | Effect |
+| Action | Fresh 0.3.18.1 shortcut | Effect |
 |---|---|---|
 | Panel | Backslash+H | Show or hide |
 | Arm | Backslash+U | Start only when idle |
@@ -181,13 +191,13 @@ A session spans one enable of the plugin. It can contain several recordings. The
 
 Select the relevant interval in **Phases**. Inclusive includes its children. Exclusive removes child intervals, which can leave several separate stretches of time. Use **Whole Capture** to clear the selection. Check gaps, missing frames, and completion flags before interpreting a percentile. Select a bookmark or the worst retained frame to open the detail.
 
-**Investigating a hitch.** The development build supports [mod ranking and method statistics](#investigate-a-mod) and [measured call paths](#trace-a-call-across-mods). Step 5 describes planned M3 navigation.
+**Investigating a hitch.** The development build supports [mod ranking and method statistics](#investigate-a-mod) and [measured call paths](#trace-a-call-across-mods). [Hot path and Invocations](#inspect-a-measured-invocation) follow individual calls. The combined hitch explanation remains planned.
 
 1. With no known suspect, use **discovery**. In **Mods**, sort by observed main-thread self time per covered frame. Compare eligible, instrumented, and observed counts. Distinguish an unmeasured method from an installed probe that never ran.
 2. Choose a suspect and save a **focused** selection. Restart, confirm the binary and selected methods, and repeat the workload. With more than 256 eligible methods, repeat in batches. Keep each run’s totals separate.
 3. In **Methods**, inspect entry counts, maximum complete-call durations, and measured overlap. An 8 ms call containing a 3 ms measured child has 5 ms of observed self time. Unmeasured callees can remain inside that 5 ms. Adding parent and child inclusive times double-counts work.
 4. In **Call tree**, expand the selected thread. Choose **Callers** to see which measured methods led here or **Callees** to see where the work went next. Check both owners. A helper shared by several mods may have no single known owner. A missing probe can hide an intermediate call.
-5. Choose **Hot path** to highlight the connected chain with the most observed self time. Open **Invocations** for a single call, its parent, thread, start, end, duration, and frame range. Return to the same frame. If the recording lost detail, check the gap before drawing a conclusion.
+5. Choose **Hot path** to highlight the connected chain with the most observed self time. Choose **Inspect** beside a call to see its parent, thread, start, end, duration, and frame range. Use **Back** to return to the same frame. If the recording lost detail, check the gap before drawing a conclusion.
 6. Check the thread and heartbeat source at the hitch. A worker can overlap the main thread. Shared ownership, dropped spans, and time outside measured methods limit the conclusion. Reopen the saved capture and confirm that ownership, frame, and coverage still agree. Repeat under matched conditions before attributing a regression.
 
 **Reading the statistics.** Check the valid count for each metric before comparing percentiles. A retained interval may cover only part of a long recording. Keep the results from separate batches distinct.
