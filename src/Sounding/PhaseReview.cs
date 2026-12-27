@@ -39,6 +39,7 @@ namespace Sounding
         private readonly PhaseTotals totals = new PhaseTotals();
         private readonly Bookmark[] marks = new Bookmark[MarkerHistory.Capacity + AnnotationBook.Capacity];
         private int recordedMarks;
+        private long recordedThrough;
         private long annotationVersion = -1;
         internal AnnotationBook? Notes { get; private set; }
         internal bool Annotated { get; set; }
@@ -67,16 +68,18 @@ namespace Sounding
         internal bool Branch(int number) => number > 0 && number < count && rows[number].Start.Depth > rows[number - 1].Start.Depth;
         /// <summary>Reads the saved collapse flag for a one-based phase number.</summary>
         internal bool Collapsed(int number) => collapsed[number - 1];
-        internal long? SelectedFrame => selected < 0 ? (long?)null : eligible[selected];
-        internal long? Slowest => retained == 0 ? (long?)null : eligible[worst];
-        internal bool CanPrevious => selected > 0;
-        internal bool CanNext => selected >= 0 && selected + 1 < retained;
+        internal bool ScopeReady => Phase == measuredPhase && Exclusive == measuredExclusive;
+        internal long? SelectedFrame => !ScopeReady || selected < 0 ? (long?)null : eligible[selected];
+        internal long? Slowest => !ScopeReady || retained == 0 ? (long?)null : eligible[worst];
+        internal bool CanPrevious => ScopeReady && selected > 0;
+        internal bool CanNext => ScopeReady && selected >= 0 && selected + 1 < retained;
         internal Bookmark? OriginalMark => markCount == 0 ? (Bookmark?)null : marks[markIndex];
         internal Bookmark? Mark => OriginalMark is Bookmark mark ? DisplayNotes?.Display(mark, mark.Reference) ?? mark : (Bookmark?)null;
         internal string? BookmarkId => OriginalMark?.Reference;
         internal string? Before => markIndex > 0 ? marks[markIndex - 1].Reference : null;
         internal string? After => markIndex + 1 < markCount ? marks[markIndex + 1].Reference : null;
         internal string? JumpIssue => Mark == null ? "No retained bookmarks." :
+            !ScopeReady ? "Updating scope…" :
             CheckpointOnly ? "Checkpoints contain summaries only." :
             !(Mark.Value.Frame is long frame) ? "No frame was recorded at this bookmark." :
             !firstRaw.HasValue || frame < firstRaw || frame > lastRaw ? "This frame is no longer retained." :
@@ -100,6 +103,7 @@ namespace Sounding
             Annotated = false;
             annotationVersion = -1;
             recordedMarks = 0;
+            recordedThrough = 0;
             Statistics = null;
             Array.Clear(collapsed, 0, count);
             Array.Clear(rows, 0, count);
@@ -123,8 +127,9 @@ namespace Sounding
         }
 
         /// <summary>Applies one navigation action and rejects unavailable or stale targets.</summary>
-        internal bool Choose(ViewCommand command, string? id = null)
+        internal bool Choose(ViewCommand command, string? id = null, IHistoryView<FrameRecord>? live = null)
         {
+            int next;
             switch (command)
             {
                 case ViewCommand.SelectPhase:
@@ -132,26 +137,36 @@ namespace Sounding
                     for (int i = 0; i < count; i++)
                     {
                         if (rows[i].Start.Id != id) continue;
-                        if (command == ViewCommand.SelectPhase) Phase = i + 1;
+                        if (command == ViewCommand.SelectPhase)
+                        {
+                            if (Phase != i + 1) Statistics = null;
+                            Phase = i + 1;
+                        }
                         else if (Branch(i + 1))
                         {
                             collapsed[i] = !collapsed[i];
                             Layout();
                         }
+                        else return false;
                         return true;
                     }
                     return false;
                 case ViewCommand.EarlierPhases:
+                    if (Offset == 0) return false;
                     Offset = Math.Max(0, Offset - PageSize);
                     return true;
                 case ViewCommand.LaterPhases:
-                    if (Offset + PageSize < VisibleCount) Offset += PageSize;
+                    if (Offset + PageSize >= VisibleCount) return false;
+                    Offset += PageSize;
                     return true;
                 case ViewCommand.Scope:
                     if (Phase == 0) return false;
+                    Statistics = null;
                     Exclusive = !Exclusive;
                     return true;
                 case ViewCommand.WholeCapture:
+                    if (Phase == 0) return false;
+                    Statistics = null;
                     Phase = 0;
                     Exclusive = false;
                     return true;
@@ -161,15 +176,58 @@ namespace Sounding
                     return false;
                 case ViewCommand.JumpBookmark:
                     if (!CanJump || id != null && id != BookmarkId) return false;
-                    selected = Find(marks[markIndex].Frame!.Value);
+                    next = Find(marks[markIndex].Frame!.Value);
                     break;
-                case ViewCommand.Previous when CanPrevious: selected--; break;
-                case ViewCommand.Next when CanNext: selected++; break;
-                case ViewCommand.Latest when retained > 0: selected = retained - 1; break;
-                case ViewCommand.Worst when retained > 0: selected = worst; break;
+                case ViewCommand.Previous when CanPrevious: next = selected - 1; break;
+                case ViewCommand.Next when CanNext: next = selected + 1; break;
+                case ViewCommand.Latest when ScopeReady && retained > 0: next = retained - 1; break;
+                case ViewCommand.Worst when ScopeReady && retained > 0: next = worst; break;
                 default: return false;
             }
+            // A live ring can overwrite an indexed number between two shared updates.
+            if (live != null && !FrameLookup.Find(live, eligible[next]).HasValue) return false;
+            selected = next;
             pinned = command != ViewCommand.Latest;
+            return true;
+        }
+
+        /// <summary>Rejects a displayed bookmark that has since fallen off the live ring.</summary>
+        internal bool RetainedBookmark(CaptureHistory history) =>
+            recordedThrough - recordedMarks + markIndex >= history.Bookmarks.Overwritten;
+
+        /// <summary>Copies new investigation entries without advancing live timers, indexing frames, or reducing data.</summary>
+        internal bool Entries(CaptureHistory history, long? cutoff, bool boundaries)
+        {
+            var phases = history.Phases;
+            if (boundaries)
+            {
+                for (int i = 0; i < phases.Count; i++)
+                {
+                    var p = phases[i];
+                    // A new active row has no elapsed sample until the next shared update.
+                    long previous = i < count ? rows[i].Through : p.Start.Marker.Ticks;
+                    rows[i] = new Row(p.Start, p.End, p.EndTicks ?? cutoff ?? previous,
+                        p.State == PhaseState.Active ? "Active" : p.State == PhaseState.Completed ? "Completed" : "Truncated");
+                }
+                if (count != phases.Count)
+                {
+                    count = phases.Count;
+                    Layout();
+                }
+            }
+            var books = history.Bookmarks;
+            long through = books.Overwritten + books.Count;
+            if (recordedThrough == through) return boundaries;
+            // Preserve the selected ordinal across rollover. Only the newly appended suffix needs copying.
+            long first = recordedThrough - recordedMarks;
+            int drop = (int)Math.Min(recordedMarks, books.Overwritten - first);
+            int keep = recordedMarks - drop;
+            if (drop > 0) Array.Copy(marks, drop, marks, 0, keep);
+            markIndex = Math.Max(0, markIndex - drop);
+            for (int i = keep; i < books.Count; i++) marks[i] = books[i];
+            recordedThrough = through;
+            recordedMarks = markCount = books.Count;
+            annotationVersion = -1;
             return true;
         }
 
@@ -185,41 +243,22 @@ namespace Sounding
                 if (count != 0 || retained != 0 || markCount != 0) Reset(id);
                 return;
             }
-            bool changed = Phase != measuredPhase || Exclusive != measuredExclusive;
-            if (!frozen || changed || showStatistics && !Statistics.HasValue)
+            long cutoff = held?.CutoffTicks ?? session.Clock.ReadTicks();
+            if (!frozen)
             {
                 Frequency = session.Clock.Frequency;
-                long cutoff = held?.CutoffTicks ?? session.Clock.ReadTicks();
-                long segment = (held?.LastSegment ?? session.CurrentSegment!).Number;
-                var phases = history.Phases;
-                bool layout = count != phases.Count;
-                count = phases.Count;
-                for (int i = 0; i < count; i++)
-                {
-                    var p = phases[i];
-                    rows[i] = new Row(p.Start, p.End, p.EndTicks ?? cutoff,
-                        p.State == PhaseState.Active ? "Active" : p.State == PhaseState.Completed ? "Completed" : "Truncated");
-                }
-                if (layout) Layout();
-                var mark = BookmarkId;
-                recordedMarks = markCount = history.Bookmarks.Count;
-                annotationVersion = -1;
-                markIndex = 0;
-                for (int i = 0; i < markCount; i++)
-                {
-                    marks[i] = history.Bookmarks[i];
-                    if (marks[i].Reference == mark) markIndex = i;
-                }
-                if (held != null && Annotated && mark?.StartsWith("A", StringComparison.Ordinal) == true)
-                {
-                    Present(held.Annotations, held.StartTicks);
-                    Choose(ViewCommand.SelectBookmark, mark);
-                }
-                Index(history.Frames, false, pinned || frozen ? SelectedFrame : null);
-                frozen = held != null;
-                Statistics = showStatistics ? PhaseSnapshot.Review(history, (ulong)Frequency, cutoff,
-                    segment, Phase, Exclusive, totals, work, validRetained) : (ScopeStatistics?)null;
+                Entries(history, cutoff, true);
+                Statistics = null;
             }
+            if (!frozen || !ScopeReady)
+            {
+                long? previous = (pinned || frozen) && selected >= 0 ? eligible[selected] : (long?)null;
+                Index(history.Frames, false, previous);
+                frozen = held != null;
+            }
+            if (showStatistics && !Statistics.HasValue)
+                Statistics = PhaseSnapshot.Review(history, (ulong)Frequency, cutoff,
+                    (held?.LastSegment ?? session.CurrentSegment!).Number, Phase, Exclusive, totals, work, validRetained);
             if (held == null) return;
             Present(held.Annotations, held.StartTicks);
             if (SelectedFrame is long number) views.Select(session, id, number);
@@ -343,8 +382,9 @@ namespace Sounding
         /// <summary>Applies an offline command and reloads statistics if it changed the measured scope.</summary>
         internal bool Inspect(ViewCommand command, string? id = null)
         {
+            var previous = SelectedFrame;
             if (stored == null || !Choose(command, id)) return false;
-            if (Phase != measuredPhase || Exclusive != measuredExclusive) ReadScope(SelectedFrame);
+            if (!ScopeReady) ReadScope(previous);
             return true;
         }
 

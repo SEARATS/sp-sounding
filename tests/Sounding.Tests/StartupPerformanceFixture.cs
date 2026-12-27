@@ -70,9 +70,9 @@ internal static class StartupPerformanceFixture
             enable();
             for (int i = 0; i < 10_000; i++) Frame(false);
             Press();
-            Keyboard.current.HeldKey = Key.F1 + 8;
+            Keyboard.current.HeldKey = Key.H;
             Press();
-            Keyboard.current.HeldKey = Key.F1 + 7;
+            Keyboard.current.HeldKey = Key.U;
             Require(domain.Searches == ++searches && Application.FocusReads == focusReads &&
                 PlayerLoop.Sets == sets && !SceneManager.Subscribed && NativeWindows.Last == null && Session() == null,
                 $"Unsupported Keel {type} searched again, activated, or retained a hook.");

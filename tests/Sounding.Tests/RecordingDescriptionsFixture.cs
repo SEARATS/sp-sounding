@@ -17,7 +17,7 @@ internal static class RecordingDescriptionsFixture
         var host = SeapowerUI.WindowHostManager.Instance;
         var editor = new SeapowerUI.MissionEditorView { IsLoaded = true };
         var binding = Task.FromResult(MissionBinding.Bind(MissionBinding.QualifiedHash, null));
-        host.CurrentHost = new SeapowerUI.WindowHostManager { AssociatedObject = editor };
+        host.CurrentHost = new SeapowerUI.WindowHost { AssociatedObject = editor };
         try
         {
             Check(RetailScenario.Read(binding).Kind == ScenarioKind.MissionEditor, "Missed the editor on the menu host.");

@@ -23,7 +23,7 @@ namespace Sounding
 {
     // Only the three owned entries are ever added or removed. A scene can replace the host
     // without replacing the session or the review selection.
-    internal sealed class NativeWindows : IDisposable
+    internal sealed partial class NativeWindows : IDisposable
     {
         private readonly ViewPlacement panelPlacement, overlayPlacement, indicatorPlacement;
         private readonly Action<ViewCommand, Guid> queue;
@@ -66,12 +66,6 @@ namespace Sounding
         }
 
         internal bool Editing => Current(panel)?.Editing == true;
-        internal string? PaintedPhase => Current(panel)?.PaintedPhase;
-        /// <summary>Returns the phase or bookmark ID painted for the requested control.</summary>
-        internal string? ReviewTarget(ViewCommand action) => Current(panel)?.ReviewTargets[(int)action];
-        /// <summary>Collects pending field changes from the current panel even between paints.</summary>
-        internal void ReadEdits(CapturePanel model, CaptureSession session) =>
-            Current(panel)?.ReadEdits(model, session);
 
         /// <summary>Reconciles the requested views with the current game or menu host.</summary>
         /// <param name="model">Persistent panel state shared by the original and replacement visuals.</param>
@@ -83,11 +77,11 @@ namespace Sounding
         /// </remarks>
         internal void Paint(CapturePanel model, CaptureSession session, CaptureView due)
         {
-            var next = WindowHostManager.InstanceExists(false) ? WindowHostManager.Instance.CurrentHost : null;
-            if (next?.AssociatedObject is FrameworkElement element ? !element.IsLoaded : true) next = null;
-            if (next != host || (fallback != null && !fallback.IsLoaded)) Hide();
+            var (next, menu) = WindowHosts.Resolve(host, fallback);
+            if (next != host || menu != fallback) Hide();
             if (host == null && fallback == null) scene = SceneManager.GetActiveScene();
             host = next;
+            fallback = menu;
             // Pause and after-action menus have their own hosts. Do not copy
             // mission windows onto their controls or persist menu coordinates.
             bool inMission = host?.AssociatedObject is MainGameView;
@@ -100,17 +94,7 @@ namespace Sounding
             }
             wasInMission = inMission;
 
-            if (host == null && fallback == null)
-            {
-                // Menu screens can have a Noesis view without the mission window host.
-                foreach (var view in UnityEngine.Object.FindObjectsByType<NoesisView>(FindObjectsSortMode.None))
-                {
-                    if (!view.isActiveAndEnabled || view.Content == null || !view.Content.IsLoaded) continue;
-                    fallback = FirstGrid(view.Content, 0);
-                    if (fallback != null) break;
-                }
-                if (fallback == null) return;
-            }
+            if (host == null && fallback == null) return;
 
             var bounds = host?.AssociatedObject as FrameworkElement ?? fallback!;
             // The pop-out host can outlive its destination. Restore all transferred
@@ -136,8 +120,8 @@ namespace Sounding
             if (overlay?.Detached == false) ViewContent.Overlay(overlay, model);
             if (panel?.Detached == false)
             {
-                panel.SetFields(model);
-                ViewContent.Panel(panel, model, session);
+                panel.Present(model, session, true);
+                ViewContent.Windows(panel, indicator?.Attached == true, overlay?.Attached == true);
             }
 
             bool IsAway(Surface? entry) => host != null && entry != null &&
@@ -182,20 +166,6 @@ namespace Sounding
         /// <summary>Follows the persistent host item to the visual currently bound at the destination.</summary>
         private static Surface? Current(Surface? surface) =>
             surface?.Item is HostItem item ? item.Current : surface;
-
-        /// <summary>Searches at most six visual levels below the root for a menu window container.</summary>
-        private static Grid? FirstGrid(DependencyObject item, int depth)
-        {
-            if (item is Grid grid) return grid;
-            if (depth >= 6) return null;
-            int count = VisualTreeHelper.GetChildrenCount(item);
-            for (int i = 0; i < count; i++)
-            {
-                var match = FirstGrid(VisualTreeHelper.GetChild(item, i), depth + 1);
-                if (match != null) return match;
-            }
-            return null;
-        }
 
         /// <summary>Requests recovery and resets only the placement preferences Sounding manages.</summary>
         internal void Reset()
@@ -253,59 +223,7 @@ namespace Sounding
         }
     }
 
-    // Pop-Out remembers a host item by its CLR type name. Sharing the base Window
-    // type here would cause one view's monitor preference to move the other two.
-    internal abstract class HostItem
-    {
-        private readonly CapturePanel model;
-        private readonly IList<object> home;
-        internal Surface Current { get; private set; }
-
-        /// <summary>Retains a stable item and the original host list across presentation changes.</summary>
-        protected HostItem(Surface surface, CapturePanel model, IList<object> home)
-        {
-            Current = surface;
-            this.model = model;
-            this.home = home;
-        }
-
-        // Noesis binds the destination presenter after removing the source.
-        // A visual cannot have two parents. Keep the data item, replace only
-        // the unloaded visual, and never read a retired native window.
-        /// <summary>Provides the visual for the destination's Window binding, or null after retirement.</summary>
-        /// <remarks>Reading this property may rebuild a detached surface and transfer pending edits.</remarks>
-        public Window? Window
-        {
-            get
-            {
-                if (Current.Retired) return null;
-                if (Current.Detached) Current = Current.Rebind(model);
-                Current.PreparePresentation(home.Contains(this));
-                return Current.Window;
-            }
-        }
-    }
-
-    internal sealed class SoundingPanel : HostItem
-    {
-        /// <summary>Gives the panel a distinct type for Pop-Out placement memory.</summary>
-        internal SoundingPanel(Surface view, CapturePanel model, IList<object> home) : base(view, model, home) { }
-    }
-
-    internal sealed class SoundingOverlay : HostItem
-    {
-        /// <summary>Keeps the overlay's remembered destination independent of the panel.</summary>
-        internal SoundingOverlay(Surface view, CapturePanel model, IList<object> home) : base(view, model, home) { }
-    }
-
-    internal sealed class SoundingIndicator : HostItem
-    {
-        /// <summary>Keeps the recording indicator's monitor preference separate from the other views.</summary>
-        internal SoundingIndicator(Surface view, CapturePanel model, IList<object> home) : base(view, model, home) { }
-    }
-
-
-    internal sealed class Surface : IDisposable
+    internal sealed partial class Surface : IDisposable
     {
         internal readonly Window Window;
         internal object Item { get; private set; }
@@ -319,17 +237,7 @@ namespace Sounding
         private readonly Button?[] buttons = new Button?[(int)ViewCommand.Discard + 1];
         private readonly Dictionary<string, object> named = new Dictionary<string, object>();
         private readonly TextBox[]? fields;
-        private bool painting;
-        private int changed;
-        private string[]? edits;
-        internal string? PaintedPhase { get; set; }
-        private string? paintedNote;
-        private static readonly string[] NoteKeys = { "label", "category", "note", "closing", "investigation" };
-        private const int FirstNote = 7;
-        internal readonly string?[] ReviewTargets = new string?[(int)ViewCommand.Discard + 1];
-        private static readonly string[] FieldNames =
-            { "SessionName", "CaptureName", "Scenario", "PhaseLabel", "PhaseCategory", "PhaseNote", "ClosingNote",
-              "EditLabel", "EditCategory", "EditNote", "EditClosing", "Investigation" };
+        private FloatingEdit floatingEdit;
         private readonly PlacementOwners owners;
         private bool visible, away, presented;
         internal bool Retired => queue == null;
@@ -354,6 +262,7 @@ namespace Sounding
             Item = Window;
             Window.Name = name;
             Window.Width = root.Width;
+            Window.Padding = new Thickness(0);
             Window.Header = "SOUNDING    /    " + kind.ToString().ToUpperInvariant();
             Window.Content = root;
             Window.CanResize = false;
@@ -379,6 +288,8 @@ namespace Sounding
                     var editor = NativeUi.Entry("");
                     editor.MaxLength = int.Parse((string)slot.Tag, CultureInfo.InvariantCulture);
                     fields[i] = Mount(slot, editor);
+                    editor.GotKeyboardFocus += EditorFocused;
+                    editor.LostKeyboardFocus += EditorBlurred;
                     fields[i].TextChanged += Edited;
                 }
                 for (int i = 1; i < buttons.Length; i++)
@@ -389,6 +300,7 @@ namespace Sounding
                     buttons[i] = Mount(slot, button);
                     // Stop the routed event at the control. The factory callback owns dispatch.
                     button.Click += HandleClick;
+                    if (FloatingEdit.Handles(command)) button.PreviewMouseLeftButtonDown += CapturePressed;
                     CopyLocal(slot, button, Control.BackgroundProperty);
                 }
             }
@@ -455,7 +367,20 @@ namespace Sounding
             // Pop-Out packs its visuals into a texture. Its coordinates (for
             // example 480,480) must never become AGI's saved in-game layout.
             // The host item keeps its stable type on both displays.
-            if (!home) Window.Name = "FloatingProfiler" + kind;
+            if (!home)
+            {
+                Window.Name = "FloatingProfiler" + kind;
+                // Pop-Out sizes the visual independently of CanResize. Its default
+                // minimum leaves just the title visible after a corner drag.
+                if (kind == CaptureView.Panel)
+                {
+                    Window.MinWidth = root.Width;
+                    Window.MinHeight = ViewPlacement.MinimumPanelHeight + ViewPlacement.TitleHeight;
+                }
+            }
+            // The secondary host forwards hover over its resize band but can consume the press.
+            float inset = WindowTransfer.TitleInset(kind, home);
+            Window.Padding = new Thickness(0, inset, inset, 0);
         }
 
         /// <summary>Replaces a detached visual while preserving the item, position, pending edits, and painted targets.</summary>
@@ -498,6 +423,37 @@ namespace Sounding
             return (T)value;
         }
 
+        /// <summary>Gives the focused field the same gameplay protection as a native game editor.</summary>
+        /// <param name="sender">The mounted text box receiving keyboard focus.</param>
+        /// <param name="args">Noesis focus transition on the UI thread.</param>
+        private void EditorFocused(object sender, KeyboardFocusChangedEventArgs args)
+        {
+            if (!Detached && queue != null && sender is TextBox editor && editor.IsKeyboardFocusWithin)
+            {
+                EditorCapture.Acquire(editor);
+                if (away) floatingEdit.Begin(editor, buttons);
+            }
+        }
+
+        /// <summary>Ends gameplay protection when the field loses keyboard focus.</summary>
+        /// <param name="sender">The previously focused text box.</param>
+        /// <param name="args">Noesis focus transition on the UI thread.</param>
+        private void EditorBlurred(object sender, KeyboardFocusChangedEventArgs args)
+        {
+            if (sender is TextBox editor)
+            {
+                floatingEdit.End(editor, buttons);
+                EditorCapture.Release(editor);
+            }
+        }
+
+        /// <summary>Handles host transfers and scene changes that omit the focus event.</summary>
+        private void ReleaseEditors()
+        {
+            if (fields != null)
+                foreach (var field in fields) EditorCapture.Release(field);
+        }
+
         internal bool Editing
         {
             get
@@ -505,57 +461,6 @@ namespace Sounding
                 if (Detached || !visible || fields == null) return false;
                 foreach (var field in fields) if (field.IsKeyboardFocusWithin) return true;
                 return false;
-            }
-        }
-
-        /// <summary>Buffers user text by field and ignores changes raised by painting or a retired visual.</summary>
-        private void Edited(object sender, RoutedEventArgs args)
-        {
-            if (painting || Detached || queue == null || fields == null) return;
-            for (int i = 0; i < fields.Length; i++)
-            {
-                if (fields[i] != sender as TextBox) continue;
-                edits![i] = fields[i].Text;
-                changed |= 1 << i;
-                break;
-            }
-        }
-
-        // Changes are delivered independently of the shared 4 Hz paint clock.
-        /// <summary>Routes changed fields to the model with their original capture and annotation targets.</summary>
-        internal void ReadEdits(CapturePanel model, CaptureSession session)
-        {
-            if (changed == 0 || fields == null) return;
-            for (int i = 0; i < fields.Length; i++)
-            {
-                if ((changed & (1 << i)) == 0) continue;
-                if (i < FirstNote) model.Edit(session, Target, FieldNames[i], edits![i]);
-                else model.EditNote(session, Target, paintedNote, NoteKeys[i - FirstNote], edits![i]);
-            }
-            changed = 0;
-        }
-
-        /// <summary>Synchronizes displayed text under a guard that suppresses synthetic edit events.</summary>
-        internal void SetFields(CapturePanel model)
-        {
-            if (fields == null) return;
-            painting = true;
-            try
-            {
-                Set(0, model.SessionText);
-                Set(1, model.CaptureText);
-                Set(2, model.Scenario);
-                Set(3, model.PhaseLabel);
-                Set(4, model.PhaseCategory);
-                Set(5, model.PhaseNote);
-                Set(6, model.ClosingNote);
-                if ((changed >> FirstNote) == 0) paintedNote = model.NoteId;
-                for (int i = 0; i < NoteKeys.Length; i++) Set(i + FirstNote, model.NoteText(NoteKeys[i]));
-            }
-            finally { painting = false; }
-            void Set(int i, string value)
-            {
-                if (fields[i].Text != value) fields[i].Text = value;
             }
         }
 
@@ -599,7 +504,10 @@ namespace Sounding
         /// <summary>Stops tracking the old drag handle and marks the visual unavailable for painting.</summary>
         private void Unloaded(object sender, RoutedEventArgs args)
         {
+            floatingEdit.Detach(buttons);
+            ReleaseEditors();
             UnhookDrag();
+            Binding = new object();
             Detached = true;
         }
 
@@ -617,10 +525,30 @@ namespace Sounding
             }, Target);
         }
 
+        internal IntPtr FloatingFocus => away ? Desktop.PlayerFocus() : IntPtr.Zero;
+
+        /// <summary>Records the local editor before the game can clear it during a button press.</summary>
+        /// <param name="sender">A capture button on this panel.</param>
+        /// <param name="args">The original Noesis pointer event, left unhandled.</param>
+        /// <remarks>Runs on the UI thread. A press alone never dispatches an action.</remarks>
+        private void CapturePressed(object sender, MouseButtonEventArgs args)
+        {
+            if (sender is Button button && away && !Detached && visible)
+                floatingEdit.Press(button, floatingEdit.Active ? FloatingFocus : IntPtr.Zero);
+        }
+
         /// <summary>Routes a button click using the painted prompt or recording identity.</summary>
         private void Click(ViewCommand command)
         {
             if (Detached || !visible) return;
+            // Pop-Out checks the field before the next release. Keep the caret
+            // within this view only. Never activate a window or replace another
+            // focus owner. Stop closes the editor and needs no caret.
+            if (away && FloatingEdit.Handles(command) &&
+                floatingEdit.Complete(buttons[(int)command]!, FloatingFocus) is TextBox editor &&
+                command != ViewCommand.Stop && editor.IsEnabled && editor.IsVisible &&
+                editor.Keyboard is { FocusedElement: null })
+                editor.Focus();
             queue?.Invoke(command, command == ViewCommand.Confirm || command == ViewCommand.Dismiss ||
                 command == ViewCommand.DropChanges ? ConfirmationId : Target);
         }
@@ -633,7 +561,8 @@ namespace Sounding
         {
             SizePanel(bounds.ActualHeight);
             // Seed a default before optional hosts restore their own layouts.
-            (Window.X, Window.Y) = placement.Resolve(bounds.ActualWidth, bounds.ActualHeight, Window.Width, 26);
+            (Window.X, Window.Y) = placement.Resolve(bounds.ActualWidth, bounds.ActualHeight, Window.Width,
+                panelHeight + ViewPlacement.TitleHeight);
             homePosition = (Window.X, Window.Y);
             Position();
             Managed = owners.Manages(Window);
@@ -641,11 +570,12 @@ namespace Sounding
 
         // Pop-Out can keep the texture size it measured at transfer. Reserve the
         // footer even when switching from short controls to a long frozen review.
-        /// <summary>Reserves a stable panel height within the supported range for scrolling review.</summary>
-        private void SizePanel(float height)
+        /// <summary>Changes the scrollable space only on home layout changes, before any transfer.</summary>
+        private void SizePanel(float height, float top = 0)
         {
-            if (kind == CaptureView.Panel)
-                root.Height = panelHeight = Math.Max(490, Math.Min(830, height - 100));
+            if (kind != CaptureView.Panel) return;
+            float size = ViewPlacement.PanelHeight(height, top);
+            if (size != panelHeight) root.Height = panelHeight = size;
         }
 
         /// <summary>Updates interaction and constrains home placement without persisting a floating host's coordinates.</summary>
@@ -653,36 +583,91 @@ namespace Sounding
         {
             visible = true;
             away = transferred;
-            bool interactive = kind == CaptureView.Panel || placing;
-            Window.IsHitTestVisible = interactive;
-            Window.Draggable = interactive;
-            if (away) return;
+            Interaction(placing);
+            if (away)
+            {
+                if (kind == CaptureView.Panel)
+                {
+                    float body = ViewPlacement.FloatingBody(panelHeight, Window.Height);
+                    if (root.Height != body) root.Height = body;
+                }
+                return;
+            }
             homePosition = (Window.X, Window.Y);
             // The host is available before the new window has a visual parent.
             // Only resolve on layout changes so a refresh cannot undo an ongoing drag.
             float width = bounds.ActualWidth, height = bounds.ActualHeight, content = Window.ActualHeight;
-            if (dragHeader == null && width > 0 && height > 0 &&
-                (width != hostWidth || height != hostHeight || content != windowHeight))
+            if (dragHeader != null) return;
+            float restoredTop = Managed ? Window.Y : 0;
+            if (kind == CaptureView.Panel && Window.IsLoaded && Screen.width > 0 && Screen.height > 0)
+            {
+                // The host can extend past the scaled game viewport. Convert its visible
+                // bottom-right corner to the same units as the window's translation.
+                var edge = Window.PointFromScreen(new Point(Screen.width, Screen.height));
+                width = Math.Min(width, position.X + edge.X);
+                height = Math.Min(height, position.Y + edge.Y);
+                // MainGameView's last DisplayAreaGrid row spans all six columns.
+                // Its background follows HUD visibility and the game's layout transform.
+                if (bounds is MainGameView mission &&
+                    mission.FindName("BackgroundRectangle") is Noesis.Rectangle { IsLoaded: true, IsVisible: true } bar &&
+                    bar.ActualWidth > 0 && bar.ActualHeight > 0)
+                {
+                    var start = Window.PointFromScreen(bar.PointToScreen(new Point(0, 0)));
+                    var end = Window.PointFromScreen(bar.PointToScreen(new Point(bar.ActualWidth, bar.ActualHeight)));
+                    var origin = Managed ? ViewPlacement.Fit(Window.X, Window.Y, width, height, Window.Width, 0) :
+                        placement.Resolve(width, height, Window.Width, 0);
+                    float bottom = ViewPlacement.PanelBottom(height, origin.X, Window.Width, position.X + start.X,
+                        position.X + end.X, position.Y + start.Y, position.Y + end.Y);
+                    if (!Managed && bottom < height) restoredTop = origin.Y;
+                    height = bottom;
+                }
+            }
+            if (width > 0 && height > 0 && (width != hostWidth || height != hostHeight || content != windowHeight))
             {
                 hostWidth = width;
-                if (height != hostHeight) SizePanel(height);
+                if (kind == CaptureView.Panel)
+                    SizePanel(height, restoredTop);
                 hostHeight = height;
                 windowHeight = content;
+                if (kind == CaptureView.Panel)
+                {
+                    content = panelHeight + ViewPlacement.TitleHeight;
+                    if (Managed)
+                    {
+                        // Pop-Out remembers PositionChanged. If even the minimum body will not fit
+                        // below its origin, bring the visual into reach without changing that origin.
+                        (position.X, position.Y) = ViewPlacement.Fit(Window.X, Window.Y, width, height, Window.Width, content);
+                        return;
+                    }
+                }
                 if (Managed)
                 {
-                    // Honor the mod's restored position. Only rescue an unreachable title.
+                    // The passive displays retain their title-only rescue policy.
                     if (Window.X < 0 || Window.X + Window.Width > width)
                         Window.X = Math.Max(0, Math.Min(Window.X, width - Window.Width));
-                    if (Window.Y < 0 || Window.Y + 26 > height)
-                        Window.Y = Math.Max(0, Math.Min(Window.Y, height - 26));
+                    if (Window.Y < 0 || Window.Y + ViewPlacement.TitleHeight > height)
+                        Window.Y = Math.Max(0, Math.Min(Window.Y, height - ViewPlacement.TitleHeight));
                 }
                 else (Window.X, Window.Y) = placement.Resolve(width, height, Window.Width, content);
                 Position();
             }
         }
 
+        /// <summary>Updates hit testing and drag eligibility together without interrupting a current gesture.</summary>
+        internal void Interaction(bool placing)
+        {
+            if (dragHeader != null) return;
+            bool interactive = kind == CaptureView.Panel || placing;
+            Window.IsHitTestVisible = interactive;
+            Window.Draggable = interactive;
+        }
+
         /// <summary>Mirrors a game window position change in its render transform.</summary>
-        private void Moved(object sender, Noesis.EventArgs args) => Position();
+        private void Moved(object sender, Noesis.EventArgs args)
+        {
+            Position();
+            if (Managed && kind == CaptureView.Panel && !away) InvalidatePlacement();
+        }
         /// <summary>Translates the visual to the game window's current host coordinates.</summary>
         private void Position()
         {
@@ -711,8 +696,7 @@ namespace Sounding
                 return;
             }
             Managed = owners.Manages(Window);
-            if (Managed) return;
-            placement.Save(Window.X, Window.Y);
+            if (!Managed) placement.Save(Window.X, Window.Y);
             InvalidatePlacement();
         }
 
@@ -729,6 +713,7 @@ namespace Sounding
         /// <summary>Disables callbacks without touching a possibly destroyed native tree.</summary>
         internal void Abandon()
         {
+            ReleaseEditors();
             queue = null;
             visible = false;
             Detached = true;
@@ -738,6 +723,7 @@ namespace Sounding
         /// <summary>Retires input and removes native event handlers only while the visual is attached.</summary>
         public void Dispose()
         {
+            ReleaseEditors();
             visible = false;
             queue = null;
             if (Detached) return;
@@ -749,9 +735,18 @@ namespace Sounding
             if (dragHeader?.IsMouseCaptured == true) dragHeader.ReleaseMouseCapture();
             UnhookDrag();
             if (fields != null)
-                foreach (var field in fields) field.TextChanged -= Edited;
+                foreach (var field in fields)
+                {
+                    field.GotKeyboardFocus -= EditorFocused;
+                    field.LostKeyboardFocus -= EditorBlurred;
+                    field.TextChanged -= Edited;
+                }
             foreach (var button in buttons)
-                if (button != null) button.Click -= HandleClick;
+                if (button != null)
+                {
+                    button.PreviewMouseLeftButtonDown -= CapturePressed;
+                    button.Click -= HandleClick;
+                }
         }
     }
 }

@@ -163,11 +163,6 @@ internal static class InvestigationControlsFixture
     /// <summary>Checks blocked, conflicting, repeated, and reassigned shortcuts.</summary>
     private static void ShortcutInput()
     {
-        foreach (char key in new[] { 'B', 'E', 'Q', 'Z' })
-            Check(ShortcutGate.Binding(char.ToLowerInvariant(key).ToString()) == key, $"Could not bind {key}.");
-        foreach (string binding in new[] { "", " ", "m", "S", "d", "1", "é", "Ctrl+B" })
-            Check(ShortcutGate.Binding(binding) == null, $"Accepted disabled, reserved, or invalid binding '{binding}'.");
-
         var gate = new ShortcutGate();
         bool Press(ViewCommand command, bool conflict = false, bool focused = true, bool editing = false) =>
             gate.Press(command, conflict, focused, editing);

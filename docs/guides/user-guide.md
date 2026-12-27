@@ -8,13 +8,13 @@
 
 With the game closed, copy the complete [development folder](../building.md#build-stage-and-test) to `Sea Power_Data/StreamingAssets/Sounding/` under the game installation. Keep `Sounding.dll`, `Controls.dll`, `_info.ini`, `LICENSE.txt`, and the two tools under `CLI/` together. Enable Keel and Sounding in the mod manager, restart, and check **Ctrl+Shift+K** for one running Sounding plugin, one Controls & Settings image, and the expected versions. Keel 0.9.0 or newer is the sole separately required mod. Alternative Game Interface and Sea Power Pop-Out are optional. Check your setup against the [tested configurations](../building.md#tested-window-configurations). Public distribution remains planned.
 
-Open the panel with **Ctrl+Shift+F9** while the game has focus and Keel’s report is closed. Show the overlay for graphs. **Move displays** exposes handles and title bars. Lock them again for click-through during play. Drag each view separately. Use a single placement owner per window. Resetting Sounding’s layout leaves positions managed by another mod alone. When available, Pop-Out supplies the title command to transfer a window and bring it back.
+On a fresh 0.3.14.11 profile, hold Backslash and press H to open the panel while the game has focus and Keel’s report is closed. Upgrading preserves [saved shortcuts](#keyboard-reference). Show the overlay for graphs. **Move displays** exposes handles and title bars. Lock them again for click-through during play. Drag each view separately. Use a single placement owner per window. Resetting Sounding’s layout leaves positions managed by another mod alone. When available, Pop-Out supplies the title command to transfer a window and bring it back. On Proton with Pop-Out alone, keep the panel in the main window and avoid the floating indicator’s X.
 
 Closing the panel or overlay leaves sampling alone. Closing the recording indicator hides it for this capture. Choose **Show indicator** to restore it. Return to the mission and reopen the panel after leaving a mission screen.
 
 ### Choose a recording mode
 
-While idle, click **Freeze on hitch** to switch to **Continuous**. Click again to switch back. The selection applies to **Arm** and **Ctrl+Shift+F8**. You can change it again after releasing the capture. A new game session starts in **Freeze on hitch**.
+While idle, click **Freeze on hitch** to switch to **Continuous**. Click again to switch back. The selection applies to **Arm** and **Backslash+U**. You can change it again after releasing the capture. A new game session starts in **Freeze on hitch**.
 
 - **Freeze on hitch** keeps two seconds of follow-up after the first frame lasting at least 50 ms.
 - **Continuous** marks those frames and keeps recording. Use **Freeze** for two more seconds or **Stop now** to end immediately. Export before releasing a recording you want to keep. Periodic summaries are optional.
@@ -23,20 +23,29 @@ The panel shows the best available game context beside the recording number. Use
 
 ### Name a recording and mark phases
 
-Open the panel with **Ctrl+Shift+F9**. On **Capture**, leave either name blank to use its generated reference. A session name lasts through successive captures. A capture name lasts for one recording. Each accepts up to 64 characters. Avoid paths, personal details, and line breaks. Review the text before sharing. The input check can miss a path enclosed in backticks. After Arm, check the destination preview. Hover to see the full path, any checkpoint folder, and whether Sounding shortened the names to fit. The full descriptions stay in the recording.
+Open the panel with **Backslash+H**. On **Capture**, leave either name blank to use its generated reference. A session name lasts through successive captures. A capture name lasts for one recording. Each accepts up to 64 characters. Avoid paths, personal details, and line breaks. Review the text before sharing. The input check can miss a path enclosed in backticks. After Arm, check the destination preview. Hover to see the full path, any checkpoint folder, and whether Sounding shortened the names to fit. The full descriptions stay in the recording.
 
 The first checkpoint or export attempt locks both names and the destination, even if the write fails. A skipped checkpoint leaves them editable. Correct any invalid field before the next checkpoint. Without an attempt, you can still rename a frozen capture before exporting. Finish keeps the session name and clears the capture name.
 
 **Auto scenario** changes the saved detection preference while idle. With detection on, compare the starting and current contexts. A scenario override of up to 128 characters leaves the original context and subsequent changes intact. Clear it to use detection again. **Waiting for clock** means the briefing still reports the previous mission’s paused time.
 
-On **Phases**, prepare a label, a category, and an opening note. Select **Begin phase** or press **Ctrl+Shift+B**. The shortcut can generate a label when the field is blank. Begin clears the label and opening note and keeps the category. **Add bookmark** or **Ctrl+Shift+M** records a point using the prepared fields. Type a separate closing note and press **Ctrl+Shift+E** to end the innermost phase. The stack shows the active path, elapsed time, depth, and remaining phase count. One recording allows 256 phases with up to eight open at once.
+On **Phases**, prepare a label, a category, and an opening note. Leave the editor. **Begin phase** needs a valid label. The **Backslash+Semicolon** shortcut can generate a label when the field is blank. Begin clears the label and opening note and keeps the category. **Add bookmark** or **Backslash+V** records a point using the prepared fields. Type a separate closing note, leave the field, and press **Backslash+Quote** to end the innermost phase. The stack shows the active path, elapsed time, depth, and remaining phase count. One recording allows 256 phases with up to eight open at once.
 
-Shortcuts also work with the panel closed. Release the keys before another command. Leave the text field first. To change either phase shortcut, edit its letter under `[Controls]` in `BepInEx/config/dev.sewerlabs.sounding.cfg` before launch. Use distinct letters A–Z except M, S, and D. Set either value to `None` to disable just that shortcut.
+Shortcuts also work with the panel closed. Release the keys before another command. Leave the text field first. Check the [keyboard reference](#keyboard-reference) before using an existing configuration.
+
+An older profile can still send **Ctrl+Shift+E** to EMCON or **Ctrl+Shift+S** to surface search radar. **Ctrl+Shift+M** also opened Formation Manager in the [Windows test](../verification/milestone-3.md#focused-windows-observations-on-03143). Check Sea Power and mod bindings. Use the panel buttons if a key overlaps. Verify the phase closed before stopping. Stop truncates any phase still open.
+
+To adopt the new defaults, close Sea Power and change only the entries you want under `[Controls]` in `BepInEx/config/dev.sewerlabs.sounding.cfg`. Keep your other settings. Restart and check the hints on the panel.
 
 ```ini
 [Controls]
-BeginPhaseKey = B
-EndPhaseKey = E
+PanelFunctionKey = Backslash+H
+ArmFunctionKey = Backslash+U
+BookmarkKey = Backslash+V
+BeginPhaseKey = Backslash+Semicolon
+EndPhaseKey = Backslash+Quote
+StopKey = Slash+U
+DiscardKey = Slash+V
 ```
 
 If you use Pop-Out, return the panel to the main screen before pausing. In one Proton campaign test, the panel was invisible after resuming with it still popped out. It reappeared in the next mission. [Recovery check](../verification/planned-tests.md#open-cases-and-evidence)
@@ -101,25 +110,28 @@ The panel shows the owner. When an external controller owns a recording, you can
 
 **Arm** works only while idle. For an active recording, choose **Freeze** to record a two-second tail or **Stop now** to open frozen review immediately. To abandon a recording, choose **Cancel recording** and check the capture and duration before confirming. If the tail has ended, the completed recording stays available for review. If cleanup fails, choose **Retry**.
 
-In frozen review, choose **Export** and wait for success before **Finish**. Retry a failed export with the same recording. **Discard** and **Ctrl+Shift+D** open the same confirmation even with the panel closed or the recording already saved. Choose **No, keep capture** to return to review. Confirming releases the recording and leaves any saved files intact.
+In frozen review, choose **Export** and wait for success before **Finish**. Retry a failed export with the same recording. **Discard** and **Slash+V** open the same confirmation even with the panel closed or the recording already saved. Choose **No, keep capture** to return to review. Confirming releases the recording and leaves any saved files intact.
 
 Only one instance per installation publishes. If another instance owns the file, you can still record manually. Restart after closing the owner to try again. For temporary write failures, Sounding retries every five seconds while recording continues. For a protected file, preserve it, check the spelling and permissions under `BepInEx/Sounding/Control/`, and restart after resolving the problem.
 
 ## Keyboard reference
 
-Hold **Ctrl+Shift** with the key below. Check your configuration for changes. Currently, only Arm and Panel have configurable function keys. The planned **Options → Key Bindings** page lets you assign, clear, check conflicts, and restore defaults for every shortcut.
+Hold the first physical key, press the second, and release both. For example, hold `\` and press `H` to open the panel. On a US keyboard, Backslash is `\`, Slash is `/`, Semicolon is `;`, and Quote is `'`. Labels can differ on other layouts. Leave text fields first and use the pair without Ctrl, Shift, Alt, or the Windows key.
 
-| Action | Current build | Planned default |
+The [configuration example](#name-a-recording-and-mark-phases) shows all seven values. After `Backslash+` or `Slash+`, use A–Z, F1–F12, Semicolon, or Quote. A bare key preserves Ctrl+Shift, including a bare Slash or Backslash. Arm and Panel also accept numbers 1–12 for function keys. Use `None` to disable an action. Duplicate chords disable the conflicting actions. Check the BepInEx log for warnings. Other apps, the game, or mods can still respond to a shortcut. The in-game Key Bindings page and automatic conflict checks remain planned for M4.
+
+| Action | Fresh 0.3.14.11 shortcut | Effect |
 |---|---|---|
-| Panel | F9 | F9 |
-| Arm | F8, starts only | F8, starts only |
-| Bookmark | M | M |
-| Begin or end phase | [B or E in M2](#name-a-recording-and-mark-phases) | B or E |
-| Freeze | Panel | Unbound |
-| Stop immediately | S | S |
-| Finish | Panel | Unbound |
-| Cancel active recording | Panel, confirmation required | Unbound, confirmation required |
-| Discard frozen data | D, confirmation required | D, confirmation required |
+| Panel | Backslash+H | Show or hide |
+| Arm | Backslash+U | Start only when idle |
+| Bookmark | Backslash+V | Add one marker |
+| [Begin phase](#name-a-recording-and-mark-phases) | Backslash+Semicolon | Start a phase |
+| End phase | Backslash+Quote | End the innermost phase |
+| Freeze | Unbound | Use the panel |
+| Stop immediately | Slash+U | Freeze without a tail |
+| Finish | Unbound | Release after export |
+| Cancel active recording | Unbound | Confirm in the panel |
+| Discard frozen data | Slash+V | Ask for confirmation |
 
 ## Read the overlay and the panel
 
@@ -286,6 +298,8 @@ A killed process may have no complete report. Preserve its native status and che
 |---|---|
 | A view is missing | Return focus to the game. Reopen the panel, restore the indicator, or reset placement. Check the mod that owns the position. |
 | Commands are unavailable | Confirm the build, Keel report, controller, launch settings, and live state. Wait for startup. Use `doctor --live` in an automation build. |
+| The first click in a floating field loses focus on Proton with AGI and Pop-Out | Click the main game window, click the field again, and check for the caret before typing. This can happen when the desktop starts managing the floating window. |
+| The first **Export** click after **Stop** only returns focus to the game | Check the status first. If the recording is still **Frozen**, **Export** is enabled, and no write has started, click **Export** again. If you see **Writing** or a saved path, wait for completion or check the saved file. |
 | An export failed | Keep Frozen, restore space or access to the original destination, and retry. A timeout can leave a write in progress. Recover the command first. |
 | A recording is missing | Check the reported folder. Builds from `0.2.8.1` write under `BepInEx/Sounding/Captures/`. The CLI accepts `--root` for another library or `--path` for one item. M1 used `BepInEx/PerformanceAnalyzer/Captures/`. |
 | You need uncompressed files | Before starting the game, set `CaptureFormat = Uncompressed` under `[Storage]` in `BepInEx/config/dev.sewerlabs.sounding.cfg`. The default is `Compressed`. The first checkpoint attempt or final export locks the choice for that recording. Retrying keeps the original format. Existing recordings stay unchanged. |

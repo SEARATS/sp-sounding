@@ -10,6 +10,14 @@ using System.Threading.Tasks;
 
 namespace Sounding
 {
+    [Flags]
+    internal enum PanelFeedback
+    {
+        None = 0, Bookmark = 1, Export = 2, Frame = 4, Review = 8, Page = 16,
+        Description = 32, Budget = 64, Phase = 128, Notes = 256, Prompt = 512,
+        Lifecycle = 1024, Placement = 2048, Active = 4096
+    }
+
     internal enum ViewCommand
     {
         None, Panel, Overlay, Indicator, Place, Reset, Budget, Arm, Mark, Freeze, Stop, Cancel,
@@ -37,6 +45,55 @@ namespace Sounding
         private readonly CaptureWriter writer;
         private Task<string>? export;
         private Guid exportId;
+        private PanelFeedback pendingFeedback;
+        internal PanelFeedback Feedback { get; private set; }
+        internal bool ExportPending => export != null;
+        private CaptureState lastState;
+        private Guid? lastController;
+        private bool nameLocked, captureLocked, bound;
+        private int phaseVersion;
+        private string? timedPhase;
+        private Guid timedCapture;
+
+        /// <summary>Omits the timer until the shared clock samples this phase in this recording.</summary>
+        internal string Elapsed(PhaseStart phase, Guid capture) => phase.Id == timedPhase && timedCapture == capture
+            ? $"{phase.Id}    {PhaseSeconds:0.0} s    " : $"{phase.Id}    ";
+        /// <summary>Allows review commands after the first shared binding of a sealed history.</summary>
+        internal bool ReviewBound(CaptureSession session) => session.Frozen == null || wasFrozen;
+        internal bool PanelBound => bound && Views.PanelVisible;
+
+        /// <summary>Forgets requests when the host disappears, including the last-window fast path.</summary>
+        internal void Hidden()
+        {
+            Feedback = pendingFeedback = PanelFeedback.None;
+            bound = false;
+        }
+
+        /// <summary>Reflects actual recording, owner, and lock transitions, including shortcuts and tail completion.</summary>
+        private void Observe(CaptureSession session)
+        {
+            var state = DisplayState(session);
+            int version = session.IsSampling ? session.History!.Phases.Version : 0;
+            if (state != lastState || session.Controller != lastController)
+            {
+                SyncDescriptions(session);
+                pendingFeedback |= PanelFeedback.Lifecycle;
+                if (state == CaptureState.Tail || state == CaptureState.Closing) Message = "";
+            }
+            if (nameLocked != session.NameLocked || captureLocked != session.CaptureNameLocked)
+                pendingFeedback |= PanelFeedback.Description;
+            if (version != phaseVersion) pendingFeedback |= PanelFeedback.Phase | PanelFeedback.Active;
+            lastState = state;
+            lastController = session.Controller;
+            nameLocked = session.NameLocked;
+            captureLocked = session.CaptureNameLocked;
+            phaseVersion = version;
+        }
+
+        /// <summary>Keeps actions locked until the game thread has consumed the writer result.</summary>
+        internal CaptureState DisplayState(CaptureSession session) =>
+            (export != null && exportId == Identity(session)) || session.Frozen?.AnnotationWrite != null
+                ? CaptureState.Writing : session.State;
 
         /// <summary>Uses the supplied writer for controlled publication tests or the normal recording writer.</summary>
         internal CapturePanel(CaptureWriter? writer = null) => this.writer = writer ?? new CaptureWriter();
@@ -78,11 +135,13 @@ namespace Sounding
             confirming = Context(session);
             // A delayed click belongs to this prompt only, even if the same capture is still visible.
             ConfirmationId = Guid.NewGuid();
+            pendingFeedback |= PanelFeedback.Prompt;
         }
 
         /// <summary>Invalidates the pending prompt so late clicks cannot confirm it.</summary>
         private void Dismiss()
         {
+            if (Confirmation != ViewCommand.None) pendingFeedback |= PanelFeedback.Prompt;
             Confirmation = ViewCommand.None;
             ConfirmationId = Guid.Empty;
         }
@@ -116,14 +175,46 @@ namespace Sounding
         {
             PollNotes(session);
             if (Confirmation != ViewCommand.None && confirming != Context(session)) Dismiss();
-            CaptureView due = Views.Refresh(session);
-            if ((due & CaptureView.Overlay) != 0)
+            // The task settles after publication and lease release. Observe it on the game
+            // thread before taking a due snapshot, even if it missed the last one by a tick.
+            if (export != null && export.IsCompleted)
             {
-                OverlayPhase = ShowActive && session.IsSampling ? session.History?.Phases.Active?.Start : null;
-                if (OverlayPhase is PhaseStart phase)
-                    PhaseSeconds = (session.Clock.ReadTicks() - phase.Marker.Ticks) / (double)session.Clock.Frequency;
+                if (exportId == Target && exportId == Identity(session) && session.Frozen is FrozenCapture held)
+                {
+                    if (export.IsFaulted)
+                        Message = "Export failed. " + export.Exception!.GetBaseException().Message;
+                    else
+                        Message = export.IsCanceled ? "Export canceled." : held.Annotations.Error != null ?
+                            SaveProblem(held.Annotations) : "Saved to " + export.Result;
+                    pendingFeedback |= PanelFeedback.Export;
+                }
+                export = null;
             }
+
+            CaptureView due = Views.Refresh(session);
+            if (due == CaptureView.None && bound && Views.PanelVisible && Target == Identity(session) &&
+                session.IsSampling && Review.Entries(session.History!, null, phaseVersion != session.History!.Phases.Version))
+                pendingFeedback |= PanelFeedback.Review;
+            Observe(session);
+            // Never reuse a hidden panel's pending actions, even when another view kept the host alive.
+            if (!Views.PanelVisible) bound = false;
+            var changes = bound && Target == Identity(session) ? pendingFeedback :
+                pendingFeedback & (PanelFeedback.Placement | PanelFeedback.Active | PanelFeedback.Lifecycle);
+            Feedback = due == CaptureView.None && (Views.PanelVisible && bound || Views.OverlayVisible ||
+                Views.ShowIndicator(session)) ? changes : PanelFeedback.None;
+            pendingFeedback = PanelFeedback.None;
+            if ((due & (CaptureView.Panel | CaptureView.Overlay)) != 0)
+            {
+                var active = session.IsSampling ? session.History!.Phases.Active?.Start : null;
+                timedPhase = active?.Id;
+                timedCapture = Identity(session);
+                PhaseSeconds = active.HasValue ?
+                    (session.Clock.ReadTicks() - active.Value.Marker.Ticks) / (double)session.Clock.Frequency : 0;
+            }
+            if ((due & CaptureView.Overlay) != 0 || (Feedback & PanelFeedback.Active) != 0)
+                OverlayPhase = ShowActive && session.IsSampling ? session.History?.Phases.Active?.Start : null;
             if ((due & CaptureView.Panel) == 0) return due;
+            bound = true;
             var frozen = session.Frozen;
             Guid id = Identity(session);
             if (id != Target)
@@ -134,21 +225,13 @@ namespace Sounding
                 NotesTab = editingBookmark = false;
                 Message = "";
             }
-            if (frozen != null && !wasFrozen) Reviewing = true;
+            if (frozen != null && !wasFrozen)
+            {
+                Reviewing = true;
+                Message = "";
+            }
             wasFrozen = frozen != null;
             Review.Refresh(session, Views, PhasesTab && Reviewing);
-            if (export != null && export.IsCompleted)
-            {
-                if (exportId == Target)
-                {
-                    if (export.IsFaulted)
-                        Message = "Export failed. " + export.Exception!.GetBaseException().Message;
-                    else
-                        Message = export.IsCanceled ? "Export canceled." : frozen?.Annotations.Error != null ?
-                            SaveProblem(frozen.Annotations) : "Saved to " + export.Result;
-                }
-                export = null;
-            }
             return due;
         }
 
@@ -159,6 +242,7 @@ namespace Sounding
             if (Views.OverlayVisible) session.Mark(MarkerKind.OverlayHidden);
             Views.PanelVisible = Views.OverlayVisible = Placing = false;
             Dismiss();
+            Hidden();
         }
 
         /// <summary>Returns the current capture GUID or the empty target when no capture is assigned.</summary>
@@ -213,7 +297,7 @@ namespace Sounding
         internal void Apply(ViewCommand command, Guid target, StartupSession startup, StartupGate gate,
             string exportRoot, string? pinnedEnd = null)
         {
-            if (gate != StartupGate.Ready) return;
+            if (gate != StartupGate.Ready || command == ViewCommand.None) return;
             var session = startup.Captures;
             // Title clicks arrive through the same input gate as panel controls. A late
             // close must never toggle a closed window open or affect a new recording.
@@ -240,8 +324,10 @@ namespace Sounding
                 Views.PanelVisible = !Views.PanelVisible;
                 if (!Views.PanelVisible)
                 {
-                    Placing = false;
                     Dismiss();
+                    Hidden();
+                    if (Placing) pendingFeedback |= PanelFeedback.Placement;
+                    Placing = false;
                 }
                 session.Mark(Views.PanelVisible ? MarkerKind.PanelShown : MarkerKind.PanelHidden);
                 return;
@@ -269,7 +355,7 @@ namespace Sounding
             if (target != Identity(session)) return;
             if (command >= ViewCommand.NotesTab && command <= ViewCommand.SaveNotes)
             {
-                if (target == Target && session.Frozen != null) Annotate(command, session);
+                if (target == Target && session.Frozen != null && wasFrozen) Annotate(command, session);
                 return;
             }
 
@@ -279,26 +365,49 @@ namespace Sounding
                 command = ViewCommand.SelectBookmark;
             switch (command)
             {
-                case ViewCommand.ReviewPage: Reviewing = !Reviewing; return;
-                case ViewCommand.ShowActive: ShowActive = !ShowActive; return;
-                case ViewCommand.Scope:
-                case ViewCommand.WholeCapture:
-                case ViewCommand.SelectPhase:
+                case ViewCommand.ReviewPage:
+                    Reviewing = !Reviewing;
+                    pendingFeedback |= PanelFeedback.Page;
+                    return;
+                case ViewCommand.ShowActive:
+                    ShowActive = !ShowActive;
+                    pendingFeedback |= PanelFeedback.Active;
+                    return;
+                case ViewCommand.SelectBookmark:
+                    // Moving within the displayed bookmark list changes no frame, scope, or statistics.
+                    if (target == Target && ReviewBound(session) && pinnedEnd != Review.BookmarkId &&
+                        Review.Choose(command, pinnedEnd))
+                        pendingFeedback |= PanelFeedback.Bookmark;
+                    return;
                 case ViewCommand.Expand:
                 case ViewCommand.EarlierPhases:
                 case ViewCommand.LaterPhases:
-                case ViewCommand.SelectBookmark:
+                    if (target == Target && ReviewBound(session) && Review.Choose(command, pinnedEnd))
+                        pendingFeedback |= PanelFeedback.Review;
+                    return;
+                case ViewCommand.Scope:
+                case ViewCommand.WholeCapture:
+                case ViewCommand.SelectPhase:
                 case ViewCommand.JumpBookmark:
                 case ViewCommand.Previous:
                 case ViewCommand.Next:
                 case ViewCommand.Latest:
                 case ViewCommand.Worst:
-                    if (target == Target && Review.Choose(command, pinnedEnd))
+                    if (target != Target || !ReviewBound(session) || !session.IsSampling && session.Frozen == null ||
+                        command == ViewCommand.JumpBookmark && session.IsSampling && !Review.RetainedBookmark(session.History!) ||
+                        !Review.Choose(command, pinnedEnd, session.IsSampling ? session.History!.Frames : null)) return;
+                    // Export can immediately follow navigation. Reindex a changed frozen scope once,
+                    // but leave statistics and live indexing on the next shared update.
+                    if (session.Frozen != null) Review.Refresh(session, Views, false);
+                    if (command == ViewCommand.JumpBookmark)
                     {
-                        // A second input (including Export) may arrive before the next paint.
-                        if (session.Frozen != null) Review.Refresh(session, Views, false);
-                        if (command == ViewCommand.JumpBookmark) PhasesTab = false;
+                        NotesTab = PhasesTab = false;
+                        pendingFeedback |= PanelFeedback.Page;
                     }
+                    else if (command == ViewCommand.Scope || command == ViewCommand.WholeCapture ||
+                        command == ViewCommand.SelectPhase)
+                        pendingFeedback |= PanelFeedback.Review;
+                    pendingFeedback |= PanelFeedback.Frame;
                     return;
                 case ViewCommand.Overlay:
                     Views.OverlayVisible = !Views.OverlayVisible;
@@ -308,18 +417,27 @@ namespace Sounding
                     if (session.IsSampling)
                         Views.HiddenIndicator = Views.HiddenIndicator == target ? Guid.Empty : target;
                     return;
-                case ViewCommand.Place: Placing = !Placing; return;
-                case ViewCommand.Reset: Placing = false; return;
-                case ViewCommand.Budget: Budget = Budget == 60 ? 120 : Budget == 120 ? 30 : 60; return;
+                case ViewCommand.Place:
+                case ViewCommand.Reset:
+                    Placing = command == ViewCommand.Place && !Placing;
+                    pendingFeedback |= PanelFeedback.Placement;
+                    return;
+                case ViewCommand.Budget:
+                    Budget = Budget == 60 ? 120 : Budget == 120 ? 30 : 60;
+                    pendingFeedback |= PanelFeedback.Budget;
+                    return;
                 case ViewCommand.Takeover:
                 case ViewCommand.Cancel:
                 case ViewCommand.Discard:
                     Prompt(command, session);
                     return;
                 case ViewCommand.Mode:
-                    if (session.State == CaptureState.Idle)
+                    if (session.State == CaptureState.Idle && !session.External)
+                    {
+                        pendingFeedback |= PanelFeedback.Description;
                         session.ManualMode = session.ManualMode == RecordingMode.FreezeOnHitch
                             ? RecordingMode.Continuous : RecordingMode.FreezeOnHitch;
+                    }
                     return;
                 case ViewCommand.Arm:
                     if (session.State == CaptureState.Idle) startup.Advance(gate, true);
@@ -327,10 +445,18 @@ namespace Sounding
                 case ViewCommand.Retry:
                     if (session.State == CaptureState.Closing) session.RetryCleanup();
                     return;
-                case ViewCommand.CaptureTab: NotesTab = PhasesTab = false; return;
-                case ViewCommand.PhasesTab: NotesTab = false; PhasesTab = true; return;
+                case ViewCommand.CaptureTab:
+                case ViewCommand.PhasesTab:
+                    NotesTab = false;
+                    PhasesTab = command == ViewCommand.PhasesTab;
+                    pendingFeedback |= PanelFeedback.Page;
+                    return;
                 case ViewCommand.Detection:
-                    if (!session.External && session.State == CaptureState.Idle) session.ToggleDetection();
+                    if (!session.External && session.State == CaptureState.Idle)
+                    {
+                        session.ToggleDetection();
+                        pendingFeedback |= PanelFeedback.Description;
+                    }
                     return;
                 case ViewCommand.BeginPhase:
                 case ViewCommand.EndPhase:
@@ -342,7 +468,7 @@ namespace Sounding
             }
 
             var frozen = session.Frozen;
-            if (frozen == null) return;
+            if (frozen == null || export != null || frozen.AnnotationWrite != null) return;
             switch (command)
             {
                 case ViewCommand.Finish:
@@ -350,15 +476,24 @@ namespace Sounding
                     else session.Finish(target);
                     return;
                 case ViewCommand.Export:
-                    if (session.External || session.State != CaptureState.Frozen || export != null || frozen.PublishedPath != null) return;
+                    if (session.External || session.State != CaptureState.Frozen || frozen.PublishedPath != null ||
+                        target != Target || !wasFrozen) return;
+                    pendingFeedback |= PanelFeedback.Export;
                     if (session.DescriptionError != null || !string.IsNullOrWhiteSpace(Scenario) && !ScenarioContext.SafeTitle(Scenario))
                     {
                         Message = "Choose a short scenario description without paths or identifying information.";
                         return;
                     }
                     exportId = target;
-                    export = writer.ExportAsync(session, target, exportRoot, Scenario, Views.Selected(session)?.Number);
-                    Message = "Writing capture...";
+                    try
+                    {
+                        export = writer.ExportAsync(session, target, exportRoot, Scenario, Views.Selected(session)?.Number);
+                        Message = "Writing capture...";
+                    }
+                    catch (InvalidOperationException error)
+                    {
+                        Message = "Export failed. " + error.Message;
+                    }
                     return;
             }
         }

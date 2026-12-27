@@ -78,6 +78,7 @@
     <Compile Include="../../src/Sounding/MethodCatalog.cs" Link="MethodCatalog.cs" />
     <Compile Include="../../src/Sounding/CatalogOwnership.cs" Link="CatalogOwnership.cs" />
     <Compile Include="../../src/Sounding/CatalogScan.cs" Link="CatalogScan.cs" />
+    <Compile Include="../../src/Sounding/ShortcutBindings.cs" Link="ShortcutBindings.cs" />
     <Compile Include="../../src/Sounding/Plugin.cs" Link="Plugin.cs" />
     <Compile Include="../../src/Sounding/ControlsDependency.cs" Link="ControlsDependency.cs" />
     <Compile Include="../../src/Sounding/KeelUiProbe.cs" Link="KeelUiProbe.cs" />
@@ -93,6 +94,9 @@
     <Compile Include="../../src/Sounding/InvestigationControls.cs" Link="InvestigationControls.cs" />
     <Compile Include="../../src/Sounding/RecordingDescriptions.cs" Link="RecordingDescriptions.cs" />
     <Compile Include="../../src/Sounding/CapturePanel.cs" Link="CapturePanel.cs" />
+    <Compile Include="../../src/Sounding/WindowFeedback.cs" Link="WindowFeedback.cs" />
+    <Compile Include="../../src/Sounding/ViewContent.cs" Link="ViewContent.cs" />
+    <Compile Include="../../src/Sounding/WindowHosts.cs" Link="WindowHosts.cs" />
     <Compile Include="../../src/Sounding/ViewPlacement.cs" Link="ViewPlacement.cs" />
     <EmbeddedResource Include="../../src/Sounding/Views/*.xaml" LogicalName="Sounding.%(Filename).xaml" />
   </ItemGroup>

@@ -29,6 +29,8 @@ namespace Sounding
         private int savedCount;
         private volatile bool dirty;
         internal bool Dirty => dirty;
+        private int invalidEdits;
+        internal bool ValidDraft => invalidEdits == 0;
         internal long Version { get; private set; }
         internal IReadOnlyList<Bookmark> Additions => additions;
         internal bool Available => reference.Length != 0;
@@ -77,7 +79,10 @@ namespace Sounding
         internal void Set(string id, string field, string? value)
         {
             if (!ValidField(id, field)) throw new ArgumentException("Unknown annotation field.");
-            if (Get(id, field) == value) return;
+            var previous = Get(id, field);
+            if (previous == value) return;
+            if (previous != null && !ValidText(id, field, previous)) invalidEdits--;
+            if (value != null && !ValidText(id, field, value)) invalidEdits++;
             if (value == null) edits.Remove((id, field));
             else edits[(id, field)] = value;
             Version++;
