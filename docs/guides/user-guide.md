@@ -16,6 +16,8 @@ Closing the panel or overlay leaves sampling alone. Closing the recording indica
 
 While idle, click **Freeze on hitch** to switch to **Continuous**. Click again to switch back. The selection applies to **Arm** and **Backslash+U**. You can change it again after releasing the capture. A new game session starts in **Freeze on hitch**.
 
+With method probes selected, press **Arm** once. **Installing** counts attempted methods. Wait for **Armed** before reproducing the slowdown. Check coverage afterward to see which probes succeeded. Stop ends sampling immediately. **Removing** counts the hooks still attached. Wait for **Frozen** to review the recording, or **Idle** after Cancel. If removal fails, open **Capture** and select **Retry** when available.
+
 - **Freeze on hitch** keeps two seconds of follow-up after the first frame lasting at least 50 ms.
 - **Continuous** marks those frames and keeps recording. Use **Freeze** for two more seconds or **Stop now** to end immediately. Export before releasing a recording you want to keep. Periodic summaries are optional.
 

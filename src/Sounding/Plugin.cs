@@ -299,6 +299,14 @@ namespace Sounding
             if (session == null || bindings == null)
                 return;
 
+            if (session.Captures.ProbeWork)
+            {
+                try
+                {
+                    if (session.Captures.PollProbes()) Logger.LogInfo("Sounding armed.");
+                }
+                catch (Exception error) { Logger.LogWarning("Sounding probe setup or cleanup failed. " + error); }
+            }
             session.Captures.PollTail();
             if (session.Captures.DetectionEnabled && session.Captures.IsSampling && Time.unscaledTime >= nextScenarioCheck)
             {
@@ -359,7 +367,8 @@ namespace Sounding
             try
             {
                 var captures = session.Captures;
-                if (panel?.Visible != true && (!captures.IsSampling || panel?.Views.ShowIndicator(captures) == false))
+                if (panel?.Visible != true && !captures.ProbeWork &&
+                    (!captures.IsSampling || panel?.Views.ShowIndicator(captures) == false))
                 {
                     panel?.Hidden();
                     if (windows != null) ReleaseWindows();

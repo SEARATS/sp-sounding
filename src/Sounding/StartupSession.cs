@@ -20,6 +20,7 @@ namespace Sounding
     internal enum ArmResult
     {
         None,
+        Installing,
         Armed,
         WaitingForStartup,
         ReportOwnsInput,
@@ -75,8 +76,8 @@ namespace Sounding
             if (Captures.State != CaptureState.Idle)
                 return ArmResult.CaptureRetained;
             if (Captures.ManualError != null || Captures.DescriptionError != null) return ArmResult.None;
-            Captures.StartCapture();
-            return ArmResult.Armed;
+            Captures.StartManual(null, incremental: true);
+            return Captures.IsSampling ? ArmResult.Armed : ArmResult.Installing;
         }
 
         /// <summary>Blocks further input before releasing the session and clearing successful discovery.</summary>

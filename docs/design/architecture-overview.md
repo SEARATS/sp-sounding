@@ -52,6 +52,10 @@ The first interval lasting at least 50 ms sets the trigger at its end. The histo
 
 ## Session and capture identity
 
+For interactive Arm with a nonempty method plan, [probe setup](../../src/Sounding/ProbeSetup.cs) pins the selection and returns to Unity before installing it. Each update attempts up to four targets on the game thread. The UI can show progress between groups. Individual Harmony operations are synchronous. Trace and history share a start tick after the last attempt. Admission opens only after the providers are attached. Stop closes admission at the original cutoff, then releases hooks in reverse order over subsequent updates. Failed detachments require an explicit retry. Unload attempts all remaining detachments immediately.
+
+During preparation, the panel displays **Arming**. External Control v1 exposes `idle` with `can_arm=false`, a readiness reason, and no capture identity. A failed setup awaiting cleanup also blocks Arm. The session publishes its capture identity only after setup succeeds. Baseline and external starts remain synchronous.
+
 **Current recorder.** The plugin assigns a fresh GUID on enable. Before the first arm starts sampling, the recorder reconciles installation state and imported history, reserves a session number under an exclusive lock, and assigns a fresh capture GUID. It exposes the session reference after successful setup. Each later arm uses the same session reference and the next capture number. The recorder preserves the GUIDs and short reference across segments, frozen review, and export retries. Returning to Idle clears the current capture. GUIDs remain authoritative. [Offline checks](../building.md#check-session-and-capture-identities)
 
 If persistence is unsafe, manual recording keeps a visible temporary reference for the rest of the session. The automated recorder entry point reports the failure. Numbered folders use the short references. The manifest preserves the GUIDs. [Allocation and recovery](recording.md) · [Storage](storage.md)

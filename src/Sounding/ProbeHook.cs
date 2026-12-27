@@ -40,6 +40,7 @@ namespace Sounding
         internal const string Owner = "dev.sewerlabs.sounding.probes";
         private static readonly Harmony Patcher = new Harmony(Owner);
         private MethodInfo? target;
+        internal bool Attached => target != null;
         internal readonly ProbeCounts Counts = new ProbeCounts();
 
         // Encode the slot number as a type. Reuse at most 256 closed types across

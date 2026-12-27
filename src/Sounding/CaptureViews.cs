@@ -23,7 +23,8 @@ namespace Sounding
         internal Guid HiddenIndicator { get; set; }
         /// <summary>Shows the recording indicator unless it was hidden for this capture.</summary>
         internal bool ShowIndicator(CaptureSession session) =>
-            session.IsSampling && (HiddenIndicator == Guid.Empty || HiddenIndicator != session.CurrentSegment?.CaptureId);
+            session.ProbeWork || session.IsSampling &&
+            (HiddenIndicator == Guid.Empty || HiddenIndicator != session.CurrentSegment?.CaptureId);
 
         internal bool OverlayVisible { get; set; }
         internal bool PanelVisible { get; set; }

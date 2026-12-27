@@ -98,7 +98,7 @@ namespace Sounding
             if (schedule == null) return;
             bool waiting = schedule.Busy;
             schedule.Observe();
-            if (phase == CaptureState.Closing && waiting && !schedule.Busy)
+            if (phase == CaptureState.Closing && waiting && !schedule.Busy && sampling == null)
             {
                 RetryCleanup();
                 return;
@@ -235,21 +235,27 @@ namespace Sounding
 
         /// <summary>Uses the same manual path with offline calibration dispatch.</summary>
         /// <param name="empty">Offline calibration stand-in when the plan selects probes. Leave null in the player.</param>
-        internal void StartCapture(Action? empty)
+        internal void StartCapture(Action? empty) => StartManual(empty, incremental: false);
+
+        /// <summary>Pins the manual selection and starts preparation for a single accepted Arm.</summary>
+        /// <param name="empty">Offline calibration stand-in, or null in the player.</param>
+        /// <param name="incremental">Allow UI frames between groups of probe installations and removals.</param>
+        /// <remarks>For interactive probes the caller must drive PollProbes until Armed or failure.
+        /// A baseline recording remains synchronous. A failed setup leaves a queued batch available.</remarks>
+        internal void StartManual(Action? empty, bool incremental)
         {
             if (nextBatch != null && methodCatalog != null)
             {
                 var targets = nextBatch.Match(methodCatalog, null);
                 StartCapture(false, ManualMode, ManualCheckpoints, targets: targets.Length == 0 ? null : targets,
-                    empty: empty, focused: nextBatch);
-                nextBatch = null;
-                NextMod = null;
+                    empty: empty, focused: nextBatch, incremental: incremental);
                 return;
             }
             if (focusedPreset != null)
             {
                 StartCapture(false, ManualMode, ManualCheckpoints,
-                    targets: focusedTargets!.Length == 0 ? null : focusedTargets, empty: empty, focused: focusedPreset);
+                    targets: focusedTargets!.Length == 0 ? null : focusedTargets, empty: empty, focused: focusedPreset,
+                    incremental: incremental);
                 return;
             }
             if (!ManualBroadDiscovery)
@@ -261,7 +267,7 @@ namespace Sounding
             if (plan == null) warn?.Invoke("Broad discovery unavailable because the method catalog is missing.");
             StartCapture(false, ManualMode, ManualCheckpoints,
                 targets: plan != null && plan.Selected.Count > 0 ? plan.Selected.ToArray() : null,
-                broad: plan, empty: empty);
+                broad: plan, empty: empty, incremental: incremental);
         }
 
         /// <summary>Arms one manual capture with explicit method probes on the game thread.</summary>
@@ -276,7 +282,7 @@ namespace Sounding
         }
 
         private ProbeRun? probes;
-        internal ProbeEvidence? RankingEvidence => Frozen?.Invocations?.Evidence ?? probes?.Trace.Evidence;
+        internal ProbeEvidence? RankingEvidence => Frozen?.Invocations?.Evidence ?? probes?.Trace?.Evidence;
         private InvocationTrace? closingTrace;
         private MethodCatalog? methodCatalog;
         private BroadPlan? broadPlan;
@@ -289,7 +295,7 @@ namespace Sounding
             if (catalog.Revision <= (methodCatalog?.Revision ?? 0))
                 throw new ArgumentException("Expected a newer catalog.", nameof(catalog));
             var nextTargets = focusedPreset?.Match(catalog, focusedLog);
-            probes?.Trace.Publish(catalog);
+            probes?.Trace?.Publish(catalog);
             methodCatalog = catalog;
             focusedTargets = nextTargets;
         }
@@ -345,7 +351,8 @@ namespace Sounding
         /// <summary>Prepares the capture and starts both schedules on the same recording clock.</summary>
         private void StartCapture(bool automated, RecordingMode mode, CheckpointOptions checkpoints = default,
             string? sessionName = null, string? captureName = null, long? durationSeconds = null,
-            MethodInfo[]? targets = null, Action? empty = null, BroadPlan? broad = null, FocusedPreset? focused = null)
+            MethodInfo[]? targets = null, Action? empty = null, BroadPlan? broad = null, FocusedPreset? focused = null,
+            bool incremental = false)
         {
             if (phase != CaptureState.Idle)
                 throw new InvalidOperationException("Arming requires an idle session.");
@@ -406,7 +413,16 @@ namespace Sounding
                     if (targets != null)
                     {
                         probes = new ProbeRun();
-                        probes.Attach(sampling!, targets, empty, first, Clock, methodCatalog);
+                        var installation = probes.Install(sampling!, targets, empty, first, Clock, methodCatalog,
+                            incremental ? new Func<CaptureSegment>(BeginPreparedCapture) : null);
+                        if (incremental)
+                        {
+                            preparing = new ProbeSetup(installation, targets, methodCatalog, focused,
+                                reservation, nextCapture, checkpoints, warning);
+                            return;
+                        }
+                        using (installation)
+                            while (installation.MoveNext()) { }
                         History.Calibration = probes.Calibration;
                     }
                     if (focused != null && targets != null)
@@ -442,7 +458,18 @@ namespace Sounding
                 if (disposed)
                     throw new ObjectDisposedException(nameof(CaptureSession));
             }
-            // Commit only after setup succeeds. A failed first arm leaves its persisted number consumed.
+            CommitArm(reservation, nextCapture, checkpoints, first, warning, focused);
+        }
+
+        /// <summary>Opens admission only after setup succeeds. A failed first Arm consumes its persisted number.</summary>
+        private void CommitArm(SessionAllocation reservation, long nextCapture, CheckpointOptions checkpoints,
+            CaptureSegment first, string? warning, FocusedPreset? focused)
+        {
+            if (focused != null && focused == nextBatch)
+            {
+                nextBatch = null;
+                NextMod = null;
+            }
             allocation = reservation;
             captureNumber = nextCapture;
             Checkpoints = checkpoints.Enabled ? new CheckpointSchedule(first.StartTicks, Clock.Frequency, checkpoints, warn, submit: submitCheckpoint) : null;
@@ -683,6 +710,8 @@ namespace Sounding
                 History!.Phases.Truncate(cutoff.Value, CurrentSegment!.Number, reason);
             }
             probes?.Close(cutoff.HasValue);
+            preparing?.Installation.Dispose();
+            preparing = null;
             closingTrace = cutoff.HasValue ? probes?.Trace : null;
             if (cutoff.HasValue && broadPlan != null) closingBroad = (broadPlan, probes);
             broadPlan = null;
@@ -715,7 +744,13 @@ namespace Sounding
             releasing = true;
             try
             {
-                sampling?.Release();
+                removing = false;
+                if (sampling != null && !sampling.Release(incrementalCleanup && !disposed ? ProbesPerUpdate : int.MaxValue))
+                {
+                    removing = true;
+                    return;
+                }
+                incrementalCleanup = false;
                 sampling = null;
                 // Closing detaches sampling immediately. The checkpoint worker keeps
                 // its own sealed data and the original identity until completion.

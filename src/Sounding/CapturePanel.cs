@@ -286,6 +286,7 @@ namespace Sounding
         /// <summary>Distinguishes the protected tail and calls out temporary or questionable numbering.</summary>
         internal static string IndicatorLabel(CaptureSession session)
         {
+            if (session.ProbeProgress is string progress) return progress;
             bool tail = session.State == CaptureState.Tail;
             if (session.StorageWarning != null) return tail ? "Tail · check storage" : "Recording · check storage";
             if (session.IsTemporary) return tail ? "Tail · temporary" : "Recording · temporary";
@@ -459,7 +460,7 @@ namespace Sounding
                     if (session.State == CaptureState.Idle) startup.Advance(gate, true);
                     return;
                 case ViewCommand.Retry:
-                    if (session.State == CaptureState.Closing) session.RetryCleanup();
+                    if (session.State == CaptureState.Closing && !session.ProbeWork) session.RetryCleanup();
                     return;
                 case ViewCommand.CaptureTab:
                 case ViewCommand.ModsTab:

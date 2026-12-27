@@ -217,13 +217,19 @@ namespace Sounding
             lastObservation = lastFrameEnd = continuousSince = segment.StartTicks;
         }
 
+        /// <summary>Excludes preparation from the recording clock before the first sample is admitted.</summary>
+        internal void Begin(CaptureSegment first)
+        {
+            StartTicks = lastObservation = lastFrameEnd = continuousSince = first.StartTicks;
+            SetInitialBoundary(first);
+        }
+
         /// <summary>Excludes reservation, buffer allocation, and sampler attachment from a timed recording.</summary>
         internal void Schedule(CaptureSegment first, long seconds)
         {
-            StartTicks = lastObservation = lastFrameEnd = continuousSince = first.StartTicks;
+            Begin(first);
             RequestedSeconds = seconds;
             Deadline = checked(StartTicks + seconds * (long)frequency);
-            SetInitialBoundary(first);
         }
 
         /// <summary>Replaces the provisional segment before the first observed interval.</summary>

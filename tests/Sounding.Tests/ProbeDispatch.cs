@@ -23,7 +23,9 @@ internal sealed partial class Harmony(string owner)
 {
     internal delegate void Before(out ProbeCall state);
     internal delegate void After(ref ProbeCall state, Exception? error);
-    internal static readonly Dictionary<MethodBase, (Before Enter, After Exit)> Wrappers = new();
+    // Batch assertions read installation order, including after a failed detach and retry.
+    // Dictionary can reuse an earlier free slot and enumerate a later patch first.
+    internal static readonly OrderedDictionary<MethodBase, (Before Enter, After Exit)> Wrappers = new();
     internal static MethodBase? FailPatch, FailDetach;
     internal static int Installs, Detaches;
 

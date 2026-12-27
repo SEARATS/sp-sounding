@@ -832,7 +832,10 @@ Run these [#52](https://github.com/SEARATS/sp-sounding/issues/52) checks indepen
 ```powershell
 dotnet run --project tests/Sounding.Tests -c Release --no-build -- --investigate-hitch
 dotnet run --project tests/Sounding.Tests -c Release --no-build -- --saturated-trace
+dotnet run --project tests/Sounding.Tests -c Release --no-build -- --broad-discovery
 ```
+
+For the [interactive setup fixture](../tests/Sounding.Tests/BroadDiscoveryFixture.cs), expect a pending Arm with no public capture, a progress indicator before installation, and at most four target attempts per update. Verify closed admission through setup, one provider attachment, no setup time in the recording, and a fixed cutoff while the hooks are removed. Check failed attachment, explicit cleanup retry, and unload. On both rigs, time the first visible status and completion for a full batch with real input. Validate against the [preview criteria](verification/recording-checks.md#measuring-the-preview-ui). A counted fixture cannot establish rendered latency.
 
 The [investigation fixture](../tests/Sounding.Tests/InvestigationHitchFixture.cs) varies the expensive definition across four positions. The reviewer receives the recording without the assignment. Select the slowest frame within P0001, excluding a slower frame outside the phase. Check the owner first, then save the first batch and load it in a new session. In the broad recording, three calls into another mod account for 12 of the parent’s 57 ms. The winning execution includes just the 6 ms child and the parent’s 45 ms of self time. The single-owner recording cannot measure those children. Its 57 ms of observed self time includes their work. Require the same method key across runs, a different recording ID, and agreement within each recording on the live, frozen, and reopened selection.
 

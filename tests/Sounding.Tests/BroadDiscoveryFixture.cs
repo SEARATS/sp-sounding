@@ -76,6 +76,116 @@ internal static class BroadDiscoveryFixture
         }
         Console.WriteLine("PASS broad round order [3,0,5,6,4,1,7,2] across 100 shuffles and four budgets");
         Capture(entries, registered);
+        Interactive(first);
+    }
+
+    /// <summary>Drives manual preparation and release over simulated player updates, including unload and retry.</summary>
+    private static void Interactive(CatalogEntry entry)
+    {
+        var methods = Definitions(256);
+        var catalog = new MethodCatalog([entry], ["a.mod"],
+            methods.Select(method => Body(method, entry, OwnershipBasis.EntryType)), false, 0, 0, 1);
+        long now = 0;
+        int attached = 0;
+        using var session = new CaptureSession(new SessionClock(() => now, 1000, DateTimeOffset.UnixEpoch),
+            _ => attached++);
+        session.PublishMethods(catalog);
+        session.UseFocusedPreset(FocusedPreset.CreateBatch(catalog, "a.mod", 1), _ => { });
+        int initial = Harmony.Installs;
+        session.StartManual(ProbeFixture.Empty, incremental: true);
+        var panel = new CapturePanel();
+        Check(session.State == CaptureState.Arming && session.CaptureId == null && session.ProbeWork &&
+            panel.Refresh(session) == CaptureView.Indicator && CapturePanel.IndicatorLabel(session).Contains("0/256") &&
+            initial == Harmony.Installs && !session.Stop(), "The first paint must precede installation.");
+        var status = new ControlSnapshot(session, 1);
+        var bytes = status.Encode(new ControlSettings(true, []), "0.9.1", "game", "engine");
+        using var wire = JsonDocument.Parse(bytes);
+        Check(status.State == "idle" && ControlSnapshot.CanReplace(bytes) && status.Matches(session) &&
+            !wire.RootElement.GetProperty("can_arm").GetBoolean() &&
+            wire.RootElement.GetProperty("capture_guid").ValueKind == JsonValueKind.Null,
+            "A second controller could Arm during setup or saw uncommitted data.");
+        Throws<InvalidOperationException>(() => session.StartManual(ProbeFixture.Empty, incremental: true));
+        int groups = 0;
+        while (session.ProbeWork)
+        {
+            int before = Harmony.Installs;
+            now += 250;
+            bool committed = session.PollProbes();
+            Check(++groups <= 65 && Harmony.Installs - before <= 4 && committed == session.IsSampling,
+                "Setup did not yield after a bounded group.");
+            if (committed) break;
+            Harmony.Wrappers.First().Value.Enter(out var ignored);
+            Check(attached == 0 && ignored.Counts == null && session.RankingEvidence == null &&
+                panel.Refresh(session) == CaptureView.Indicator && session.ProbeProgress!.Contains("/256"),
+                "Partial installation counted a call, attached a provider, or lost progress.");
+        }
+        Check(groups == 65 && session.IsSampling && !session.ProbeWork && Harmony.Wrappers.Count == 256 &&
+            attached == 1 && !status.Matches(session) && session.History!.StartTicks == now &&
+            session.CurrentSegment!.StartTicks == now, "Admission and recording time must follow setup.");
+        var first = Harmony.Wrappers[methods[0]];
+        first.Enter(out var call);
+        now += 10;
+        first.Exit(ref call, null);
+        long cutoff = now;
+        Check(session.Stop() && !session.IsSampling && session.State == CaptureState.Closing &&
+            session.ProbeWork && session.Frozen == null && Harmony.Wrappers.Count == 252 &&
+            session.ProbeProgress!.Contains("252 left"), "Stop failed to yield or counted a retired hook.");
+        first.Enter(out var after);
+        Check(after.Counts == null, "A closed hook admitted a late call.");
+        int passes = 0;
+        while (session.ProbeWork)
+        {
+            int before = Harmony.Detaches;
+            now += 250;
+            Check(++passes <= 65 && !session.PollProbes() && Harmony.Detaches - before <= 4,
+                "Removal did not yield after a bounded group.");
+        }
+        Check(session.Frozen?.CutoffTicks == cutoff && Harmony.Wrappers.Count == 0 &&
+            session.Discard(session.CaptureId!.Value), "Cleanup moved the cutoff or exposed an unfinished recording.");
+        session.StartManual(ProbeFixture.Empty, incremental: true);
+        while (session.ProbeWork) session.PollProbes();
+        Harmony.FailDetach = methods[^1];
+        Throws<AggregateException>(() => session.Cancel());
+        Check(!session.ProbeWork && session.State == CaptureState.Closing && !session.PollProbes(),
+            "A failed detachment retried without permission.");
+        session.RetryCleanup();
+        while (session.ProbeWork) session.PollProbes();
+        Check(session.State == CaptureState.Idle && Harmony.Wrappers.Count == 0, "Retry leaked a probe.");
+        session.StartManual(ProbeFixture.Empty, incremental: true);
+        session.PollProbes();
+        session.Dispose();
+        Check(!session.ProbeWork && !session.PollProbes() && Harmony.Wrappers.Count == 0 &&
+            attached == 2, "Unload resumed or leaked an incomplete setup.");
+        using var startup = new StartupSession(() => { }, session.Clock,
+            _ => throw new InvalidOperationException("Unavailable provider."));
+        var retry = startup.Captures;
+        retry.PublishMethods(catalog);
+        retry.ManualBroadDiscovery = true;
+        Check(startup.Advance(StartupGate.ReportOwnsInput, true) == ArmResult.ReportOwnsInput &&
+            !retry.ProbeWork && startup.Advance(StartupGate.Ready, true) == ArmResult.Installing &&
+            startup.Advance(StartupGate.Ready, true) == ArmResult.CaptureRetained && !startup.Armed,
+            "Interactive Arm bypassed the report gate or accepted a second request.");
+        // The offline dispatcher cannot calibrate the retail Empty call. Abort before its first update.
+        startup.Dispose();
+        Check(!retry.ProbeWork && Harmony.Wrappers.Count == 0, "Unload retained a queued installation.");
+
+        using var failed = new CaptureSession(session.Clock, _ => throw new InvalidOperationException("Provider."));
+        failed.PublishMethods(catalog);
+        failed.ManualBroadDiscovery = true;
+        failed.StartManual(ProbeFixture.Empty, incremental: true);
+        Harmony.FailDetach = methods[^1];
+        Throws<AggregateException>(() =>
+        {
+            while (failed.ProbeWork) failed.PollProbes();
+        });
+        var pending = new ControlSnapshot(failed, 2);
+        Check(failed.State == CaptureState.Closing && !failed.ProbeWork && failed.CaptureId == null &&
+            pending.State == "idle" && ControlSnapshot.CanReplace(pending.Encode(new ControlSettings(true, []),
+                "0.9.1", "game", "engine")) && Harmony.Wrappers.Count == 1, "Lost a failed rollback.");
+        failed.RetryCleanup();
+        Check(failed.State == CaptureState.Idle && failed.Frozen == null && Harmony.Wrappers.Count == 0,
+            "A failed provider published a recording or leaked a hook.");
+        Console.WriteLine("PASS interactive probes, gate, first paint, 256 targets, bounded setup and release, cutoff, rollback, retry, and unload");
     }
 
     /// <summary>Checks installation, truncation, empty groups, cancellation, and re-arm at the real cap.</summary>
