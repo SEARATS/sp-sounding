@@ -825,6 +825,23 @@ For [#51](https://github.com/SEARATS/sp-sounding/issues/51), use one retail rig 
 2. Inside [102, 132), measure a child at [105, 125). Both retain 10 ms self. The separate [132, 148) root contributes 16 ms. A 4 ms worker overlaps it. Expect 36 ms measured main-thread work, 9 ms unexplained, and a 20 ms path through the child. Follow the separate 16 ms contributor to its own root. Inspect the child, its parent, Callers, Callees, and Back. Verify the original frame, phase, lane, generation, entry, and parent after reopening.
 3. Separately stop inside an open probe. Expect no supported self winner or remainder, then truncation in the final. Use `--review $final slowest hitch frame-hot` for this recording. Check missing children, overwrite, changed coverage, ties, and both final formats offline. A selected frame with changed coverage can retain individual calls without supporting a winner. Keep [maximum instrumentation](design/later-milestones.md#166--task-34c--io-qualification-at-maximum-instrumentation) separate.
 
+## Check a broad investigation and a fresh focused recording
+
+Run these [#52](https://github.com/SEARATS/sp-sounding/issues/52) checks independently on a Release build.
+
+```powershell
+dotnet run --project tests/Sounding.Tests -c Release --no-build -- --investigate-hitch
+dotnet run --project tests/Sounding.Tests -c Release --no-build -- --saturated-trace
+```
+
+The [investigation fixture](../tests/Sounding.Tests/InvestigationHitchFixture.cs) varies the expensive definition across four positions. The reviewer receives the recording without the assignment. Select the slowest frame within P0001, excluding a slower frame outside the phase. Check the owner first, then save the first batch and load it in a new session. In the broad recording, three calls into another mod account for 12 of the parent’s 57 ms. The winning execution includes just the 6 ms child and the parent’s 45 ms of self time. The single-owner recording cannot measure those children. Its 57 ms of observed self time includes their work. Require the same method key across runs, a different recording ID, and agreement within each recording on the live, frozen, and reopened selection.
+
+For the retail investigation, keep the random assignment and independent timings private until both choices and their replay are recorded. Follow the [draft workflow](guides/preview.md) with a fresh process for the focused run. Record the phase, frame, clock, thread, probe outcomes, and unexplained time. After choosing the mod, check both directions of a measured cross-mod path in the broad recording. Verify a shared body, two registrations on one definition, failed and zero-call probes, a throwing callback, a transpiler, and a coroutine that yields. Check that suspension contributes no step time. Compare strict reads of both finals with the original entries and the [measurement rules](design/later-milestones.md#167--method-and-caller-analysis) before revealing the assignment.
+
+The [saturation fixture](../tests/Sounding.Tests/SaturatedTraceFixture.cs) exercises the first 256 of 300 definitions for 1,025 rounds. A deferred checkpoint holds the writer across a second deadline. Expect a single skip, 256 overwrites, and 262,144 retained calls in the directory final. The fixture checks every sequence and effective key. It times actual final submissions with a separate stopwatch and adds the whole checkpoint and outcome to each rolling maximum as an upper bound. The capture clock is synthetic.
+
+For [retail stress](design/later-milestones.md#166--task-34c--io-qualification-at-maximum-instrumentation), start a separate workload on each platform. Keep the [#44 pool](#check-detail-limits-and-late-exits) and [#48 batches](#check-whole-mod-batches). Record actual probe outcomes, invocation rates, losses, queue lengths, and memory. Compare matching normal and verbose CLI workloads. Count client, control, diagnostic, checkpoint, annotation, outcome, and final writes together under [§31](design/cli.md#31--exported-capability-reports-and-v1-io-acceptance). Measure all rolling windows, reads, write and flush timings, device activity, and game pacing separately. Verify drain, retry, timeout, and complete publication within the default wait. Keep combined qualification with [#63](https://github.com/SEARATS/sp-sounding/issues/63).
+
 ## Check a focused next-run preset
 
 Run the [offline fixture](../tests/Sounding.Tests/BroadDiscoveryFixture.cs) from a Release build.

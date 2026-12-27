@@ -19,7 +19,7 @@ internal static class BroadDiscoveryFixture
     private sealed class ThirdMod { }
 
     /// <summary>Builds real definition keys without invoking the game or loading a disk image.</summary>
-    private static MethodInfo[] Definitions(int count)
+    internal static MethodInfo[] Definitions(int count)
     {
         var assembly = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("BroadFixture"), AssemblyBuilderAccess.Run);
         var type = assembly.DefineDynamicModule("Fixture").DefineType("Callbacks");
