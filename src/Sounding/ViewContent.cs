@@ -134,14 +134,24 @@ namespace Sounding
             s.Caption(ViewCommand.RankFrame, tab.SingleFrame ? $"Frame {data?.Frame}" : "All frames");
             s.Enable(ViewCommand.RankFrame, tab.SingleFrame || model.Review.SelectedFrame.HasValue, "Select a retained frame.");
             s.Caption(ViewCommand.RankSort, "Sort by " + tab.Sort);
-            s.Enable(ViewCommand.RankBack, owner != null);
-            s.Label("RankHeading", owner == null ? "Mods · Observed self time" : $"Methods · {owner.Label}");
+            bool calls = tab.View.HasValue;
+            s.Enable(ViewCommand.RankSort, !calls, "Measured paths follow entry order.");
+            s.Caption(ViewCommand.RankBack, calls ? "Back" : "All mods");
+            s.Enable(ViewCommand.RankBack, owner != null || calls);
+            s.Caption(ViewCommand.CallTree, tab.View == CallView.Tree && tab.Focus != null ? "Tree roots" : "Call tree");
+            s.Enable(ViewCommand.CallTree, data != null);
+            bool inspect = tab.Focus != null || tab.Method != null;
+            s.Enable(ViewCommand.Callers, inspect, "Select a method or measured path.");
+            s.Enable(ViewCommand.Callees, inspect, "Select a method or measured path.");
+            s.Label("RankHeading", calls ? tab.View == CallView.Tree ? "Call tree" : tab.View.ToString()! :
+                owner == null ? "Mods · Observed self time" : $"Methods · {owner.Label}");
             string status = data == null ? session.RankingEvidence == null ?
                 "No method evidence. Enable BroadDiscovery or a focused preset before Arm." : "Updating selection…" :
                 $"{data.Frames} retained {(data.Frames == 1 ? "frame" : "frames")} · {data.Excluded} excluded · zero-call frames count" +
                 (data.Gap ? "\nIncomplete trace. Frame rankings unavailable. Inspect retained calls in Methods." : "") +
                 (data.Partial ? "\nPartial window or coverage gap." : "") +
                 "\nSelf includes unmeasured calls and waits. Worst is per frame.";
+            if (calls) status = tab.CallStatus ?? "Updating measured paths…";
             if (session.NextMod != null) status += $"\nNext manual Arm · {session.NextMod}, batch 1";
             s.Label("RankStatus", status);
             s.Element<Button>("RankProfile").Visibility = tab.CanProfile ? Visibility.Visible : Visibility.Collapsed;
@@ -151,13 +161,22 @@ namespace Sounding
             for (int i = 0; i < RankingPanel.PageSize; i++)
             {
                 var action = ViewCommand.Rank1 + i;
-                bool show = i < tab.Rows.Length;
+                bool show = i < tab.Visible;
                 s.Element<StackPanel>($"RankBlock{i + 1}").Visibility = show ? Visibility.Visible : Visibility.Collapsed;
                 s.ReviewTargets[(int)action] = null;
                 if (!show) continue;
+                if (calls)
+                {
+                    var node = tab.Paths[i];
+                    s.ReviewTargets[(int)action] = node.Identity;
+                    s.Caption(action, tab.View == CallView.Callers && node.Parent != null ? "Caller" : "Expand");
+                    s.Label($"RankName{i + 1}", node.Title);
+                    s.Label($"RankValue{i + 1}", node.Describe(model.Review.Frequency));
+                    continue;
+                }
                 var row = tab.Rows[i];
-                if (owner == null) s.ReviewTargets[(int)action] = row.Id;
-                s.Element<Button>(action.ToString()).Visibility = owner == null ? Visibility.Visible : Visibility.Collapsed;
+                s.ReviewTargets[(int)action] = row.Id;
+                s.Caption(action, owner == null ? "Methods" : "Calls");
                 s.Label($"RankName{i + 1}", $"{row.Label} · {row.Publication} / C{row.Revision.Coverage} · " +
                     $"{row.Frames} {(row.Frames == 1 ? "frame" : "frames")}");
                 string value = RankingPanel.Metrics(row, model.Review.Frequency);
@@ -169,9 +188,9 @@ namespace Sounding
                 }
                 s.Label($"RankValue{i + 1}", value);
             }
-            s.Label("RankRange", tab.Count == 0 ? "No rows" : $"{tab.Offset + 1}–{tab.Offset + tab.Rows.Length} of {tab.Count}");
+            s.Label("RankRange", tab.Count == 0 ? "No rows" : $"{tab.Offset + 1}–{tab.Offset + tab.Visible} of {tab.Count}");
             s.Enable(ViewCommand.RankPrevious, tab.Offset > 0);
-            s.Enable(ViewCommand.RankNext, tab.Offset + tab.Rows.Length < tab.Count);
+            s.Enable(ViewCommand.RankNext, tab.Offset + tab.Visible < tab.Count);
         }
 
         /// <summary>Updates settings, ownership, field locks, and validated previews without polling the game.</summary>

@@ -326,6 +326,11 @@ try
         return 0;
     }
 
+    if (args[0] == "--call-tree")
+    {
+        CallTreeFixture.Run();
+        return 0;
+    }
     if (args[0] == "--method-statistics")
     {
         MethodStatisticsFixture.Run();
@@ -364,6 +369,7 @@ try
     ProbeFixture.Run();
     RankingFixture.Run();
     MethodStatisticsFixture.Run();
+    CallTreeFixture.Run();
     BroadDiscoveryFixture.Run();
     BroadDiscoveryFixture.RunFocused();
     BroadDiscoveryFixture.RunBatches();

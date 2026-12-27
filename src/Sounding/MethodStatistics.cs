@@ -152,17 +152,17 @@ namespace Sounding
         private readonly struct Sample : IComparable<Sample>
         {
             internal readonly long Sequence, Parent, Start, End, Children;
-            internal readonly MethodStatistics? Target;
+            internal readonly ProbeMethod Method;
 
             /// <summary>Encodes an absent exit in the child count. A live entry has no final child count.</summary>
-            internal Sample(Invocation call, MethodStatistics? target)
+            internal Sample(Invocation call)
             {
                 Sequence = call.Id.Sequence;
                 Parent = call.ParentSequence;
                 Start = call.Start;
                 End = call.End.GetValueOrDefault();
                 Children = call.End.HasValue ? call.Children : call.Truncated ? -2 : -1;
-                Target = target;
+                Method = call.Method;
             }
 
             /// <summary>Orders recycled slots by their immutable identity on the selected lane.</summary>
@@ -172,6 +172,7 @@ namespace Sounding
         private struct Level
         {
             internal Sample Call;
+            internal CallNode? Path;
             internal long Children, ChildTicks;
             internal bool Invalid;
         }
@@ -202,9 +203,31 @@ namespace Sounding
                 wanted.Add(row, result);
             }
             if (wanted.Count == 0) return;
+            try
+            {
+                if (!Walk(window, wanted, evidence.FloorMilliseconds * frequency / 1000, null)) return;
+                foreach (var pair in wanted)
+                {
+                    pair.Value.Inclusive.Finish();
+                    pair.Value.Self.Finish();
+                    pair.Key.Timing = pair.Value;
+                }
+            }
+            finally
+            {
+                foreach (var result in wanted.Values)
+                {
+                    result.Inclusive.Release();
+                    result.Self.Release();
+                }
+            }
+        }
+
+        /// <summary>Feeds either distributions or measured paths from the same ordered lane and interval arithmetic.</summary>
+        private bool Walk(MethodWindow window, Dictionary<RankRow, MethodStatistics>? wanted, double? floor, CallTree? tree)
+        {
             var stack = new Level[64];
             int size = 0;
-            double? floor = evidence.FloorMilliseconds * frequency / 1000;
 
             void Complete()
             {
@@ -220,8 +243,14 @@ namespace Sounding
                     if (!end.HasValue) caller.Invalid = true;
                     else caller.ChildTicks += ticks;
                 }
-                if (!overlaps || call.Target == null) return;
-                var result = call.Target;
+                if (!overlaps) return;
+                bool validSelf = end.HasValue && !level.Invalid && call.Children == level.Children && level.ChildTicks <= ticks;
+                if (tree != null)
+                {
+                    level.Path!.Observe(entered, whole, call.Children, ticks, validSelf ? ticks - level.ChildTicks : (long?)null);
+                    return;
+                }
+                if (!wanted!.TryGetValue(methods[call.Method], out var result)) return;
                 if (entered) result.Entries++;
                 if (!parent && call.Parent != 0) result.MissingParents++;
                 if (!end.HasValue)
@@ -234,7 +263,7 @@ namespace Sounding
                 }
                 if (!whole) result.Clipped++;
                 result.Inclusive.Add(ticks, whole, floor);
-                if (level.Invalid || call.Children != level.Children || level.ChildTicks > ticks)
+                if (!validSelf)
                     result.Self.Missing++;
                 else result.Self.Add(ticks - level.ChildTicks, whole, floor);
             }
@@ -243,22 +272,31 @@ namespace Sounding
             {
                 while (size > 0 && stack[size - 1].Call.Sequence != call.Parent &&
                     stack[size - 1].Call.Children >= 0 && stack[size - 1].Call.End <= call.Start) Complete();
-                stack[size++] = new Level { Call = call };
+                CallNode? path = null;
+                if (tree != null)
+                {
+                    var parent = size > 0 && stack[size - 1].Call.Sequence == call.Parent ? stack[size - 1].Path : null;
+                    path = tree.Bind(parent, call.Method, methods[call.Method], parent == null ? call.Parent : 0);
+                }
+                stack[size++] = new Level { Call = call, Path = path };
             }
 
             Sample[]? scratch = null;
             try
             {
-                int count = 0, pivot = 0;
+                int count = 0, pivot = 0, selectedLane = -1;
                 long sequence = 0;
                 bool lost = evidence.Incomplete();
                 if (lost && (evidence.Loss == DetailLoss.None || (evidence.Loss & DetailLoss.Overwrite) != 0))
                     scratch = ArrayPool<Sample>.Shared.Rent(RankingFile.Capacity);
                 foreach (var call in evidence.Read())
                 {
-                    if (Lane < 0 ? call.Id.Thread != evidence.MainThread : call.Id.Lane != Lane) continue;
-                    wanted.TryGetValue(methods[call.Method], out var target);
-                    var sample = new Sample(call, target);
+                    if (call.Id.Capture != Capture || call.Id.Generation != Generation) return false;
+                    if (Lane < 0 ? call.Id.Thread != evidence.MainThread : call.Id.Lane != Lane ||
+                        !Workers.TryGetValue(Lane, out int thread) || call.Id.Thread != thread) continue;
+                    if (selectedLane < 0) selectedLane = call.Id.Lane;
+                    if (call.Id.Lane != selectedLane) return false;
+                    var sample = new Sample(call);
                     if (scratch != null)
                     {
                         // Most wrapped lanes contain two sorted runs. Reservations
@@ -269,7 +307,7 @@ namespace Sounding
                     }
                     else
                     {
-                        if (sample.Sequence != ++sequence) return;
+                        if (sample.Sequence != ++sequence) return false;
                         Push(sample);
                     }
                 }
@@ -283,23 +321,13 @@ namespace Sounding
                     for (int i = pivot; i < count; i++) Push(scratch[i]);
                     for (int i = 0; i < pivot; i++) Push(scratch[i]);
                 }
-                else if (!lost && evidence.Incomplete()) return;
+                else if (!lost && evidence.Incomplete()) return false;
                 while (size != 0) Complete();
-                foreach (var pair in wanted)
-                {
-                    pair.Value.Inclusive.Finish();
-                    pair.Value.Self.Finish();
-                    pair.Key.Timing = pair.Value;
-                }
+                return true;
             }
             finally
             {
                 if (scratch != null) ArrayPool<Sample>.Shared.Return(scratch, true);
-                foreach (var result in wanted.Values)
-                {
-                    result.Inclusive.Release();
-                    result.Self.Release();
-                }
             }
         }
     }

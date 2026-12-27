@@ -142,6 +142,11 @@
                     <ContentControl x:Name="RankSort" MinWidth="130" Content="Sort by self"/>
                     <ContentControl x:Name="RankBack" MinWidth="86" Content="All mods"/>
                 </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                    <ContentControl x:Name="CallTree" MinWidth="124" Content="Call tree"/>
+                    <ContentControl x:Name="Callers" MinWidth="108" Content="Callers"/>
+                    <ContentControl x:Name="Callees" MinWidth="108" Content="Callees"/>
+                </StackPanel>
                 <TextBlock x:Name="RankHeading" Margin="0,9,0,0" TextWrapping="Wrap" Foreground="#E3B584"/>
                 <TextBlock x:Name="RankStatus" Margin="0,3,0,0" TextWrapping="Wrap"/>
                 <ContentControl x:Name="RankProfile" Content="Profile this mod next run" Margin="0,6,0,0"/>
