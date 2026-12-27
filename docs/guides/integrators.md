@@ -720,7 +720,7 @@ For pending mutations, use the same [persistent controller](#recover-a-persisten
 | Read data in a spreadsheet, dashboard, or trace viewer | Validate a saved item, then import the manifest and applicable CSVs. Reading offline requires no control of a running game. |
 | Implement another transport client | Follow the [filesystem protocol](../design/external-control.md) and [file contracts](../design/wire-format.md). Preserve controller state across process restarts. |
 
-The player continues to render. Automation controls recording. Arrange the game workload separately. Sea Power CLI integration remains an [open investigation](../design/later-milestones.md#164--task-34d--investigate-sea-power-cli-interoperability-and-integration). There is no dependency on it for this workflow.
+The player continues to render. Automation controls recording. Arrange the game workload separately. The [Sea Power CLI investigation](../design/later-milestones.md#164--task-34d--investigate-sea-power-cli-interoperability-and-integration) is deferred until after Sounding 1.0 ships. The workflows above work independently of Sea Power CLI.
 
 ## Prepare a machine
 

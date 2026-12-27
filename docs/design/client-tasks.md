@@ -49,7 +49,7 @@ Divide **Deliver Sounding.Client and Sounding CLI** into ten tasks. Start after 
 
 Each command task implements its applicable reusable library functionality alongside the CLI interface and verification. Each task supplies its relevant documentation and examples under §95. Task 2.2.2j consolidates and verifies them. Ordinary in-game use remains independent of the CLI.
 
-Phase 2.3 retains full unattended qualification under #32 in the order set in §154. Milestone 3 retains the required Sea Power CLI integration feasibility investigation under §10. Milestone 4 retains any subsequently approved integration and release qualification.
+Phase 2.3 retains full unattended qualification under #32 in the order set in §154. Milestone 4 qualifies the standalone Sounding CLI for release. Revisit optional Sea Power CLI interoperability only after Sounding 1.0 ships (§10).
 
 ## 143 · Task 2.2.2a — Sounding.Client foundations and protocol communication
 
@@ -495,7 +495,7 @@ Verify all six files together and both CLI executables independently. Keel 0.9.0
 
 Users can run the appropriate executable in place or copy just that file from either complete package to another location. Keep the CLI independent of game assemblies, a separate .NET installation, and adjacent package files. Live commands still require a reachable Sounding installation. Manual Control requires no CLI invocation. A copied executable is updated by copying the replacement from a newer complete package.
 
-For 2.2.2j, stage the combined package and verify both executables in place and after copying each one out alone. Record the package size, check Linux execution permissions, and verify Keel discovery and startup behavior with the bundled tools present. Retain the shared version and artifact evidence under §§118–119. Milestone 4 retains release qualification and publication, including verification of the actual distribution paths. Preserve the Milestone 3 Sea Power CLI investigation under §10.
+For 2.2.2j, stage the combined package and verify both executables in place and after copying each one out alone. Record the package size, check Linux execution permissions, and verify Keel discovery and startup behavior with the bundled tools present. Retain the shared version and artifact evidence under §§118–119. Milestone 4 retains release qualification and publication, including verification of the actual distribution paths.
 
 ## 153 · Task 2.2.2j — Package, document, and verify the client library and CLI
 
@@ -528,4 +528,4 @@ Start after 2.2.2i merges under §142. The first verification build is `0.2.27.1
 
 ### Task boundaries
 
-Earlier command tasks retain detailed failure and recovery verification. Phase 2.3 retains comprehensive unattended operation and interference qualification. Milestone 3 retains the Sea Power CLI feasibility investigation under §10. Milestone 4 retains actual Workshop delivery verification, release qualification, and publication under §152. Publish no separate CLI downloads.
+Earlier command tasks retain detailed failure and recovery verification. Phase 2.3 retains comprehensive unattended operation and interference qualification. Milestone 4 retains actual Workshop delivery verification, release qualification, and publication under §152. Publish no separate CLI downloads.
