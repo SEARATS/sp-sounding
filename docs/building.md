@@ -712,7 +712,7 @@ The fixture drives the production callbacks and heartbeat with a 1,000 Hz clock.
 
 Check all 45 subwindows, including empty ones. Repeated or overlapping slices count once. Removing a parent must leave an ancestry gap. Removing a child must make the parent's self duration unavailable. Expect recursive self times of 1, 4, and 3 ms plus a 2 ms sibling. Two exceptional exits preserve the original exception. A subsequent zero-tick call starts a new root. Require 8 ms on each of three simultaneous threads, with one main-thread entry and two entries per worker.
 
-Check the warmed callback allocation separately from arming and reducing the retained entries. These are in-memory results from simulated dispatch. [3.4e](https://github.com/SEARATS/sp-sounding/issues/185) owns final invocation exports and compatibility.
+Check the warmed callback allocation separately from arming and reducing the retained entries. These are in-memory results from simulated dispatch. See [method statistics](#check-method-statistics) for final invocation exports and compatibility.
 
 ## Check detail limits and late exits
 
@@ -749,6 +749,26 @@ dotnet run --project tests/Sounding.Tests -c Release --no-build -- --review '<fi
 Expect four parent frames, three Exclusive frames, eight ticks for the original owner, three and five ticks for the shared helper, and two ticks on a separate worker. The unchanged set spans three frames, including an idle frame. The helper costs 8/3 ticks per frame Inclusive and 5/2 Exclusive. Check both final formats and the same selections before and after Stop. The separate clipping case counts one entry and 16 ticks across disjoint slices. Missing children withhold self time. A baseline, an older recording without this evidence, or a summary checkpoint reports no retained method evidence.
 
 For a retail check, use one rig and the [Mods workflow](guides/user-guide.md#investigate-a-mod). Include two diagnostic entries, a helper initially claimed by one entry, and a worker. Keep the helper open while adding the second claim. Rescan, expand, reorder, and clear admission to the installed hooks. Include frames without calls and an Exclusive phase with a child. Check the original and later target lists, coverage periods, and parent references in the exported originals against the live and frozen rows. Verify the final checksums and reopen with the same selections. Keep the fixture outside the package.
+
+## Check method statistics
+
+Run the [3.4e fixture](../tests/Sounding.Tests/MethodStatisticsFixture.cs) after the Release build. For the remaining commands, use the two final recordings from each rig. Repeat strict validation for both.
+
+```powershell
+dotnet run --project tests/Sounding.Tests -c Release --no-build -- --method-statistics
+dotnet run --project tests/Sounding.Tests -c Release --no-build -- --validate $final --strict
+dotnet run --project tests/Sounding.Tests -c Release --no-build -- --review $clean P0001 mods P0002 mods P0003 mods P0004 exclusive mods
+dotnet run --project tests/Sounding.Tests -c Release --no-build -- --review $loss mods
+```
+
+Check both a directory and a ZIP offline. The 100 descending leaf calls last 100 through 1 ms. Both inclusive and observed self time should yield 100 entries, 100 valid samples, 5,050 ms total, 50.5 ms mean, 1 and 100 ms extrema, and 50, 95, and 99 ms at p50, p95, and p99. With one extra idle frame, expect 50 ms/frame. Confirm the original [ranking fixture](#check-mod-ranking) still passes. Reopen an earlier ranking without a calibration frequency and a summary without method data. Verify the distinct missing reasons and reject invalid versions, clocks, loss masks, and references.
+
+On Windows and Ubuntu/Proton, use the same six files. At the menu after discovery, use a separate test plugin to arm four non-inlined bodies with Harmony in Continuous mode. Drive a controlled 1,000 Hz session clock, publish the loaded catalog, and record frame boundaries. Keep the test plugin outside the package.
+
+1. Put the descending series in P0001 with one frame per call. Select **Mods → Methods** for the main thread. Compare the live and frozen panel values, owner basis, coverage, and floor. For P0002 nest a 3 ms child in an 8 ms parent. For P0003 repeat with recursion. Expect parent self time of 5 ms and recursive totals of 11 ms inclusive and 8 ms self.
+2. Run an 8 ms call with P0004 covering offsets 1 through 7 ms. Exclude a nested phase at offsets 3 through 5 ms. Close the frame after the call. Expect 4 ms overlap across two slices, zero entries, and no complete sample. Leave the fourth body installed and idle.
+3. In a new capture, issue 262,145 zero-tick leaves, recurse to depth 65, and hold a worker call open through Stop. Expect 66 overwrites, one depth drop, and one truncated worker. Check the surviving populations and missing reasons against the [recorded results](verification/milestone-3.md#34e--method-timing-distributions-and-coverage).
+4. Compare each scope live, frozen, and reopened. Recompute from the original entries and phase boundaries, verify all ten digests per recording, and keep the frame denominator separate. This tests the [method calculations](design/later-milestones.md#167--method-and-caller-analysis). Measure game pacing separately with matched workloads.
 
 ## Check a focused next-run preset
 

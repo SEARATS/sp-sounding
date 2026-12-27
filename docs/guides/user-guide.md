@@ -72,7 +72,11 @@ Enable [broad discovery](../building.md#check-broad-discovery) or a [focused pre
 3. Check **eligible**, **instrumented**, and **observed** together. These count discovered bodies, successful probes, and distinct bodies entered in this window. A lower bound means discovery was incomplete. A probe can be installed and record zero calls. An unselected or failed method supplies no timing evidence.
 4. Choose **Methods** beside a mod to see its contributing definitions, attribution, and possible patch targets. **All mods** returns to the list. **Shared** and **Unresolved** keep ambiguous work separate. **Profile this mod next run** queues the first [whole-mod batch](../building.md#check-whole-mod-batches) for one manual Arm in this session. **Clear next run** cancels that choice.
 
-Observed self time includes waits and unmeasured callees. A clipped call can contribute time without an entry. Counts refer to entries in the selected frames. **R** identifies the catalog and **C** the coverage period. Read the denominator on each row. The ranking excludes frames that span a change to the probe set or its attribution. Missing trace evidence can make timings unavailable. Use [offline review](../building.md#check-mod-ranking) to inspect an exported capture.
+Read **ms/frame** against the number of complete covered frames, including idle frames. **R** identifies the catalog and **C** the coverage period. A frame spanning a change to the probe set or attribution drops out of the ranking.
+
+In **Methods**, check the thread, coverage slices, and entry count. **Overlap** includes the parts of calls inside your selection. For example, a call already running through two separate 2 ms slices can contribute 4 ms with zero entries. **Total**, **mean**, **min**, **max**, **p50**, **p95**, and **p99** describe only the valid, complete calls for that metric. With 100 valid calls, p95 is the 95th shortest. The timing floor estimates the cost of an empty probe.
+
+**Inclusive** counts measured child time. **Observed self** subtracts it and still includes waits and unmeasured callees. A missing child can leave the parent’s inclusive time valid while its self time is unknown. **Retained subset** limits the figures to surviving evidence. A covered method with no entries and no overlapping calls has no mean. Check for failed probes, missing history, and clipped or unfinished calls before drawing conclusions. Use [offline review](../building.md#check-method-statistics) to inspect a final export.
 
 ### Recording numbers in the development build
 
@@ -170,16 +174,16 @@ A session spans one enable of the plugin. It can contain several recordings. The
 
 Select the relevant interval in **Phases**. Inclusive includes its children. Exclusive removes child intervals, which can leave several separate stretches of time. Use **Whole Capture** to clear the selection. Check gaps, missing frames, and completion flags before interpreting a percentile. Select a bookmark or the worst retained frame to open the detail.
 
-**Planned for M3.** Follow a hitch from a mod to a measured call.
+**Investigating a hitch.** The development build supports [mod ranking and method statistics](#investigate-a-mod). Steps 4 and 5 describe planned M3 navigation.
 
 1. With no known suspect, use **discovery**. In **Mods**, sort by observed main-thread self time per covered frame. Compare eligible, instrumented, and observed counts. Distinguish an unmeasured method from an installed probe that never ran.
 2. Choose a suspect and save a **focused** selection. Restart, confirm the binary and selected methods, and repeat the workload. With more than 256 eligible methods, repeat in batches. Keep each run’s totals separate.
-3. In **Methods**, inspect call counts, worst calls, and measured time. An 8 ms call containing a 3 ms measured child has 5 ms of observed self time. Unmeasured callees can remain inside that 5 ms. Adding parent and child inclusive times double-counts work.
+3. In **Methods**, inspect entry counts, maximum complete-call durations, and measured overlap. An 8 ms call containing a 3 ms measured child has 5 ms of observed self time. Unmeasured callees can remain inside that 5 ms. Adding parent and child inclusive times double-counts work.
 4. In **Call tree**, expand the selected thread. Choose **Callers** to see which measured methods led here or **Callees** to see where the work went next. Check both owners. A helper shared by several mods may have no single known owner. A missing probe can hide an intermediate call.
 5. Choose **Hot path** to highlight the connected chain with the most observed self time. Open **Invocations** for a single call, its parent, thread, start, end, duration, and frame range. Return to the same frame. If the recording lost detail, check the gap before drawing a conclusion.
 6. Check the thread and heartbeat source at the hitch. A worker can overlap the main thread. Shared ownership, dropped spans, and time outside measured methods limit the conclusion. Reopen the saved capture and confirm that ownership, frame, and coverage still agree. Repeat under matched conditions before attributing a regression.
 
-**Reading the planned statistics.** Compare total, average, minimum, maximum, median, p95, and p99 for inclusive and observed self time. Check the number of valid calls. A frame may contain part of a call that began earlier. Its overlapping work counts toward the frame, while the duration distribution uses complete calls in the selection. A retained interval may cover only part of a long recording.
+**Reading the statistics.** Check the valid count for each metric before comparing percentiles. A retained interval may cover only part of a long recording. Keep the results from separate batches distinct.
 
 **Planned for M4.** In Compare, select matching scopes. Check whether a caller invoked the method more often or each call took longer. Follow each run's own hot path. If a method changed identity or coverage differs, check the explanation beside the unavailable change. [Measurement rules](../design/later-milestones.md#167--method-and-caller-analysis)
 
