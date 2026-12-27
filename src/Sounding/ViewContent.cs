@@ -140,10 +140,25 @@ namespace Sounding
             s.Enable(ViewCommand.RankBack, owner != null || calls);
             s.Caption(ViewCommand.CallTree, tab.View == CallView.Tree && tab.Focus != null ? "Tree roots" : "Call tree");
             s.Enable(ViewCommand.CallTree, data != null);
-            bool inspect = tab.Focus != null || tab.Method != null;
+            s.Enable(ViewCommand.HotPath, data != null);
+            s.Enable(ViewCommand.Invocations, data != null);
+            s.Caption(ViewCommand.Invocations, tab.View == CallView.Invocations && tab.Method != null ?
+                "All invocations" : "Invocations");
+            var history = tab.History;
+            int current = tab.Current;
+            bool detail = history != null && current >= 0 && tab.View == CallView.Invocation;
+            s.Element<StackPanel>("InvocationActions").Visibility = detail ? Visibility.Visible : Visibility.Collapsed;
+            string? target = detail ? history!.Target(current) : null;
+            s.ReviewTargets[(int)ViewCommand.InvocationParent] = s.ReviewTargets[(int)ViewCommand.InvocationFrame] =
+                s.ReviewTargets[(int)ViewCommand.InvocationMethod] = target;
+            s.Enable(ViewCommand.InvocationParent, detail && history![current].ParentIndex >= 0, "No retained parent.");
+            s.Enable(ViewCommand.InvocationFrame, detail && history!.Range(current).First.HasValue, "No retained frame.");
+            s.Enable(ViewCommand.InvocationMethod, detail);
+            bool inspect = tab.Focus != null || tab.Method != null && tab.View != CallView.Invocation;
             s.Enable(ViewCommand.Callers, inspect, "Select a method or measured path.");
             s.Enable(ViewCommand.Callees, inspect, "Select a method or measured path.");
-            s.Label("RankHeading", calls ? tab.View == CallView.Tree ? "Call tree" : tab.View.ToString()! :
+            s.Label("RankHeading", calls ? tab.View == CallView.Tree ? "Call tree" :
+                tab.View == CallView.HotPath ? "Hot path" : tab.View.ToString()! :
                 owner == null ? "Mods · Observed self time" : $"Methods · {owner.Label}");
             string status = data == null ? session.RankingEvidence == null ?
                 "No method evidence. Enable BroadDiscovery or a focused preset before Arm." : "Updating selection…" :
@@ -165,7 +180,16 @@ namespace Sounding
                 s.Element<StackPanel>($"RankBlock{i + 1}").Visibility = show ? Visibility.Visible : Visibility.Collapsed;
                 s.ReviewTargets[(int)action] = null;
                 if (!show) continue;
-                if (calls)
+                if (tab.Browsing && tab.View != CallView.Method)
+                {
+                    int index = tab.Entries[i];
+                    s.ReviewTargets[(int)action] = history!.Target(index);
+                    s.Caption(action, "Inspect");
+                    s.Label($"RankName{i + 1}", (history.Hot.Contains(index) ? "Hot · " : "") + history[index].Title);
+                    s.Label($"RankValue{i + 1}", history.Describe(index, model.Review.Frequency));
+                    continue;
+                }
+                if (calls && tab.View != CallView.Method)
                 {
                     var node = tab.Paths[i];
                     s.ReviewTargets[(int)action] = node.Identity;

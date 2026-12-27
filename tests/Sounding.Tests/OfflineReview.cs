@@ -100,22 +100,69 @@ internal static class OfflineReview
         int budget = 60;
         foreach (string action in actions)
         {
-            if (action is "mods" or "frame-mods" or "calls" or "frame-calls")
+            if (action == "selected-call")
+            {
+                if (recovery.Final?.Ranking?.Selection is not InvocationSelection saved)
+                {
+                    Console.WriteLine("No saved invocation selection.");
+                    continue;
+                }
+                review = Open(recovery);
+                if (saved.Phase != 0 && !review.Inspect(ViewCommand.SelectPhase, $"P{saved.Phase:D4}") ||
+                    saved.Exclusive && !review.Inspect(ViewCommand.Scope)) return 2;
+                var evidence = recovery.Final.Ranking;
+                int lane = saved.Id.Thread == evidence.MainThread ? -1 : saved.Id.Lane;
+                var result = new ModRanking(evidence, recovery.Final.Frames, review.RankingSlices(), lane, saved.Frame);
+                var history = result.Invocations();
+                int index = history.Find(saved);
+                if (index < 0) return 2;
+                Console.WriteLine($"Saved P{saved.Phase:D4} · exclusive {saved.Exclusive} · frame {saved.Frame}\n" +
+                    history.Status(review.Frequency, result.Loss, result.Floor));
+                Console.WriteLine(history[index].Title + "\n" + history.Describe(index, review.Frequency));
+                continue;
+            }
+            if (action is "mods" or "frame-mods" or "calls" or "frame-calls" or "hot" or "frame-hot" ||
+                action.StartsWith("invocation:", StringComparison.Ordinal))
             {
                 if (recovery.Final?.Ranking is not { } source)
                 {
                     Console.WriteLine("No retained method evidence in this recording.");
                     continue;
                 }
-                if ((action is "frame-mods" or "frame-calls") && !review.SelectedFrame.HasValue) return 2;
+                if ((action is "frame-mods" or "frame-calls" or "frame-hot") && !review.SelectedFrame.HasValue) return 2;
                 var main = Inspect(-1);
                 foreach (var lane in main.Workers.Keys) Inspect(lane);
                 ModRanking Inspect(int lane)
                 {
                     var ranking = new ModRanking(source, recovery.Final.Frames, review.RankingSlices(), lane,
-                        action is "frame-mods" or "frame-calls" ? review.SelectedFrame : null);
+                        action is "frame-mods" or "frame-calls" or "frame-hot" ? review.SelectedFrame : null);
                     Console.WriteLine($"{(lane < 0 ? "Main" : $"Worker {lane}")} · {ranking.Frames} retained frames · " +
                         $"{ranking.Excluded} excluded · gap {ranking.Gap} · partial {ranking.Partial}");
+                    if (action is "hot" or "frame-hot" || action.StartsWith("invocation:", StringComparison.Ordinal))
+                    {
+                        var history = ranking.Invocations();
+                        Console.WriteLine(history.Status(review.Frequency, ranking.Loss, ranking.Floor));
+                        if (action is "hot" or "frame-hot")
+                            foreach (int i in history.Hot) ShowCall(i);
+                        else
+                        {
+                            var parts = action.Split(':');
+                            if (parts.Length != 3 || !int.TryParse(parts[1], out int slot) ||
+                                !long.TryParse(parts[2], out long seq) || seq <= 0)
+                                throw new ArgumentException("Expected invocation:lane:sequence");
+                            if (slot == history.Lane)
+                            {
+                                int i = history.Find(new InvocationSelection((ranking.Capture, ranking.Generation,
+                                    history.Thread, slot, seq), review.Phase, review.Exclusive, ranking.Frame));
+                                if (i >= 0) ShowCall(i);
+                                else Console.WriteLine("Invocation expired or unavailable.");
+                            }
+                        }
+                        return ranking;
+
+                        void ShowCall(int i) =>
+                            Console.WriteLine(history[i].Title + "\n" + history.Describe(i, review.Frequency));
+                    }
                     if (action is "calls" or "frame-calls")
                     {
                         var tree = ranking.Calls();

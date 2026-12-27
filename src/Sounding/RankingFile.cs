@@ -30,6 +30,8 @@ namespace Sounding
         {
             var slots = new Dictionary<ProbeMethod, int>();
             int count = 0;
+            var selection = evidence.Selection;
+            bool retained = false;
             foreach (var revision in evidence.Revisions)
                 for (int i = 0; i < revision.Methods.Length; i++) slots.Add(revision.Methods[i], i);
             save(Calls, output =>
@@ -39,6 +41,7 @@ namespace Sounding
                 foreach (var call in evidence.Read())
                 {
                     var id = call.Id;
+                    if (selection.HasValue && id == selection.Value.Id) retained = true;
                     int flags = (call.Threw ? 1 : 0) | (call.NearFloor ? 2 : 0) | (call.Truncated ? 4 : 0);
                     text.WriteLine(FormattableString.Invariant($"{id.Lane},{id.Thread},{id.Sequence},{call.ParentSequence},{call.Method.Revision},{slots[call.Method]},{call.Start},{call.End},{call.Children},{flags}"));
                     count++;
@@ -59,6 +62,18 @@ namespace Sounding
                 json.WriteNumber("calibration_hz", System.Diagnostics.Stopwatch.Frequency);
                 json.WriteNumber("loss_flags", (int)evidence.Loss);
                 json.WriteEndObject();
+                if (retained && selection is InvocationSelection target)
+                {
+                    json.WriteStartObject("selected_invocation");
+                    json.WriteNumber("version", 1);
+                    json.WriteNumber("thread", target.Id.Thread);
+                    json.WriteNumber("lane", target.Id.Lane);
+                    json.WriteNumber("sequence", target.Id.Sequence);
+                    json.WriteNumber("phase", target.Phase);
+                    json.WriteBoolean("exclusive", target.Exclusive);
+                    if (target.Frame.HasValue) json.WriteNumber("frame", target.Frame.Value);
+                    json.WriteEndObject();
+                }
                 json.WriteStartArray("revisions");
                 foreach (var r in evidence.Revisions)
                 {
@@ -85,7 +100,7 @@ namespace Sounding
                         foreach (string candidate in m.Candidates) json.WriteStringValue(candidate);
                         json.WriteEndArray();
                         json.WriteStartArray("targets");
-                        foreach (string target in m.Targets) json.WriteStringValue(target);
+                        foreach (string name in m.Targets) json.WriteStringValue(name);
                         json.WriteEndArray();
                         json.WriteEndObject();
                     }
@@ -205,7 +220,19 @@ namespace Sounding
             Array.Sort(calls, (a, b) => a.Id.Lane == b.Id.Lane ? a.Id.Sequence.CompareTo(b.Id.Sequence) :
                 a.Id.Lane.CompareTo(b.Id.Lane));
             Validate(calls, incomplete);
-            return new ProbeEvidence(capture, manifest.Generation, main, revisions, () => calls, () => incomplete, loss, floor);
+            var evidence = new ProbeEvidence(capture, manifest.Generation, main, revisions, () => calls, () => incomplete, loss, floor);
+            if (root.TryGetProperty("selected_invocation", out var selected))
+            {
+                var id = (capture, manifest.Generation, selected.GetProperty("thread").GetInt32(),
+                    selected.GetProperty("lane").GetInt32(), selected.GetProperty("sequence").GetInt64());
+                int phase = selected.GetProperty("phase").GetInt32();
+                bool exclusive = selected.GetProperty("exclusive").GetBoolean();
+                long? frame = selected.TryGetProperty("frame", out var value) ? value.GetInt64() : (long?)null;
+                Require(selected.GetProperty("version").GetInt32() == 1 && phase >= 0 &&
+                    (!exclusive || phase != 0) && calls.Any(call => call.Id == id));
+                evidence.Selection = new InvocationSelection(id, phase, exclusive, frame);
+            }
+            return evidence;
         }
 
         /// <summary>Checks stack order, enclosure, entry sequences, and direct child counts independently per lane.</summary>

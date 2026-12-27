@@ -131,6 +131,7 @@ namespace Sounding
         internal readonly Func<bool> Incomplete;
         internal readonly DetailLoss Loss;
         internal readonly double? FloorMilliseconds;
+        internal InvocationSelection? Selection;
 
         /// <summary>Pairs the capture and original game thread with a bounded source of entry records.</summary>
         internal ProbeEvidence(Guid capture, long generation, int mainThread, IReadOnlyList<ProbeRevision> revisions,

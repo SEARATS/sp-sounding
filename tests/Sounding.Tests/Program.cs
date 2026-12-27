@@ -326,6 +326,11 @@ try
         return 0;
     }
 
+    if (args[0] == "--hot-path")
+    {
+        HotPathFixture.Run();
+        return 0;
+    }
     if (args[0] == "--call-tree")
     {
         CallTreeFixture.Run();
@@ -370,6 +375,7 @@ try
     RankingFixture.Run();
     MethodStatisticsFixture.Run();
     CallTreeFixture.Run();
+    HotPathFixture.Run();
     BroadDiscoveryFixture.Run();
     BroadDiscoveryFixture.RunFocused();
     BroadDiscoveryFixture.RunBatches();

@@ -49,6 +49,7 @@
     <Compile Include="../Sounding/ModRanking.cs" Link="Recordings/ModRanking.cs" />
     <Compile Include="../Sounding/MethodStatistics.cs" Link="Recordings/MethodStatistics.cs" />
     <Compile Include="../Sounding/CallTree.cs" Link="Recordings/CallTree.cs" />
+    <Compile Include="../Sounding/InvocationHistory.cs" Link="Recordings/InvocationHistory.cs" />
     <Compile Include="../Sounding/HistoryRing.cs" Link="Recordings/HistoryRing.cs" />
     <Compile Include="../Sounding/CaptureReducer.cs" Link="Recordings/CaptureReducer.cs" />
     <Compile Include="../Sounding/CaptureManifest.cs" Link="Recordings/CaptureManifest.cs" />

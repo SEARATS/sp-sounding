@@ -244,6 +244,9 @@ namespace Sounding
                 if (number == m.SelectedFrame) Selected = f;
             }
             Require(!m.SelectedFrame.HasValue || Selected.HasValue, "Selected frame is absent.");
+            if (Ranking?.Selection is InvocationSelection selected)
+                Require(selected.Phase <= Phases.Count && (!selected.Frame.HasValue ||
+                    FrameLookup.Find(Frames, selected.Frame.Value).HasValue), "Invalid invocation scope.");
             Memory = Read(source, "memory.csv", CaptureTables.Memory, 7200, Sample);
             Trends = Read(source, "trends.csv", CaptureTables.Trends, 120, Trend);
             int detail = 0, index = 0;
