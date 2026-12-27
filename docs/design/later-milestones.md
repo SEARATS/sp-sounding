@@ -1,13 +1,13 @@
 # UI compatibility, investigations, and instrumentation costs
 
-**Planned v1 behavior and acceptance criteria.** These assignments extend Milestone 3 and carry qualification into Milestone 4. A feasibility study can establish that an approach is unsuitable. It does not authorize production work.
+**Planned v1 behavior and acceptance criteria.** These assignments extend Milestone 3 and carry qualification into Milestone 4. Sections 163 and 164 describe deferred work for consideration only after Sounding 1.0 ships. A feasibility study can establish that an approach is unsuitable. It does not authorize production work.
 
 [Design index](README.md) · [Implementation order](../implementation-plan.md) · [Planned checks](../verification/planned-tests.md) · [Tested baseline](../verification/milestone-1.md)
 
 - [161 · Keel as the only required mod dependency](#161--keel-as-the-only-required-mod-dependency) · [#45](https://github.com/SEARATS/sp-sounding/issues/45) · [#64](https://github.com/SEARATS/sp-sounding/issues/64)
 - [162 · Phase 3.3.1 — Align Sounding with Sea Power’s native UI](#162--phase-331--align-sounding-with-sea-powers-native-ui) · [#94](https://github.com/SEARATS/sp-sounding/issues/94) · [#116](https://github.com/SEARATS/sp-sounding/issues/116) · [#117](https://github.com/SEARATS/sp-sounding/issues/117) · [#118](https://github.com/SEARATS/sp-sounding/issues/118)
-- [163 · Sea Power CLI interoperability investigation](#163--sea-power-cli-interoperability-investigation) · [#119](https://github.com/SEARATS/sp-sounding/issues/119)
-- [164 · Task 3.4d — Investigate Sea Power CLI interoperability and integration](#164--task-34d--investigate-sea-power-cli-interoperability-and-integration) · [#119](https://github.com/SEARATS/sp-sounding/issues/119)
+- [163 · Sea Power CLI interoperability investigation (after 1.0)](#163--sea-power-cli-interoperability-investigation) · [#119](https://github.com/SEARATS/sp-sounding/issues/119)
+- [164 · Task 3.4d — Investigate Sea Power CLI interoperability and integration (after 1.0)](#164--task-34d--investigate-sea-power-cli-interoperability-and-integration) · [#119](https://github.com/SEARATS/sp-sounding/issues/119)
 - [165 · Task 3.2d — Investigate bounded-memory approximate percentiles](#165--task-32d--investigate-bounded-memory-approximate-percentiles) · [#115](https://github.com/SEARATS/sp-sounding/issues/115)
 - [166 · Task 3.4c — I/O qualification at maximum instrumentation](#166--task-34c--io-qualification-at-maximum-instrumentation) · [#44](https://github.com/SEARATS/sp-sounding/issues/44) · [#48](https://github.com/SEARATS/sp-sounding/issues/48) · [#52](https://github.com/SEARATS/sp-sounding/issues/52)
 - [167 · Method and caller analysis](#167--method-and-caller-analysis) · [3.4](https://github.com/SEARATS/sp-sounding/issues/49) · [4.2g](https://github.com/SEARATS/sp-sounding/issues/188) · [4.3d](https://github.com/SEARATS/sp-sounding/issues/189)
@@ -116,26 +116,26 @@ Phase 4.3 retains final qualification of all shipped views.
 
 ## 163 · Sea Power CLI interoperability investigation
 
-Expand the existing Milestone 3 investigation under §10. **The interoperability architecture remains open.** The intended command form, `seapower-cli sounding …`, describes the user experience. It leaves the integration mechanism, discovery method, and capability reporting undecided. Direct use of `Sounding.Client` is a candidate to evaluate.
+Reconsider [#119](https://github.com/SEARATS/sp-sounding/issues/119) only after Sounding 1.0 ships. **The interoperability architecture remains open.** The intended command form, `seapower-cli sounding …`, describes the user experience. It leaves the integration mechanism, discovery method, and capability reporting undecided. Direct use of `Sounding.Client` is a candidate to evaluate.
 
-Before Milestone 4, record the feasibility decision and the evidence behind it. The investigation must address the following questions.
+If the investigation resumes, record the feasibility decision and the evidence behind it. The investigation must address the following questions.
 
 1. How would [Sea Power CLI](https://github.com/SEARATS/sp-cli) work with Sounding? Describe how commands and results would pass between them and which component would handle each responsibility. Preserve Sea Power CLI’s existing ownership of game and scenario automation.
 2. How would Sea Power CLI discover Sounding, determine whether it is available, and learn which capabilities it supports? Distinguish an absent installation, an unavailable live session, an incompatible version, and an unsupported capability. Decide how to report each case.
 3. What changes would each repository need? Identify proposed enhancements to `sp-cli`, Sounding, and `Sounding.Client` where applicable. For each change, record the owning repository, proposed maintainer responsibility, prerequisites, implementation order, compatibility requirements, and observable acceptance criteria.
 
-If feasible, demonstrate the proposed architecture with a working prototype, record the selected approach and rationale, and identify the coordinated work needed for integration and qualification before phase 4.3. If infeasible, document the blockers and retain the independent Sounding workflow. Coordinate with other maintainers only with explicit project owner approval.
+If feasible, demonstrate the proposed architecture with a working prototype, record the selected approach and rationale, and identify the coordinated work needed for integration and qualification in a future release. If infeasible, document the blockers and retain the independent Sounding workflow. Coordinate with other maintainers only with explicit project owner approval.
 
 Keep integration optional for players. Keel remains the only separately required mod under §161. Neither Sea Power CLI nor its game bridge is required to use Sounding. Milestone 2 scope and §152 distribution remain unchanged.
 
 ## 164 · Task 3.4d — Investigate Sea Power CLI interoperability and integration
 
-Track the investigation in §§10 and 163 under **3.4d** within Milestone 3 phase **3.4 · Deliver ranking, drill-down, and hitch attribution**. The independent investigation keeps its prerequisites while [§167](#167--method-and-caller-analysis) adds three steps between 3.4a and 3.4b.
+The original 3.4d identifier is retained for existing references. [#119](https://github.com/SEARATS/sp-sounding/issues/119) is outside the M3 and M4 plans. Phase 3.4 follows [§167](#167--method-and-caller-analysis) from ranking through hitch attribution.
 
-- **Scheduling.** Start 3.4d alongside 3.4a once their shared prerequisites are complete. These are phases 3.2, 3.3, and 3.3.1 under §162. The investigation and the ranking work can proceed independently. Neither requires the other to finish first.
+- **Scheduling.** Keep the investigation in Backlog until [#69](https://github.com/SEARATS/sp-sounding/issues/69) publishes Sounding 1.0. Reassess priorities before scheduling any work.
 - **Deliverables.** Record the architecture decision, feasibility assessment, and supporting evidence under §163. Address discovery, availability, and supported capabilities. Propose the implementation tasks needed in both repositories, including ownership, prerequisites, sequencing, compatibility requirements, and acceptance criteria. Demonstrate a working prototype if feasible.
-- **Milestone exit.** Complete 3.4d before closing Milestone 3. A finding that integration is infeasible satisfies the task when the evidence, approaches considered, and blockers are documented. Preserve the independent Sounding workflow in that case.
-- **Scope.** Production integration and qualification remain conditional on feasibility and coordination in Milestone 4 before phase 4.3. The architecture remains open until 3.4d. Section 152 continues to govern distribution. Check both projects for overlapping work at pickup. Obtain project owner approval before contacting maintainers or opening issues in another repository.
+- **Outcome if resumed.** A finding that integration is infeasible satisfies the task when the evidence, approaches considered, and blockers are documented. Preserve the independent Sounding workflow in that case.
+- **Scope.** Production integration and qualification require a separate decision after the investigation. Section 152 continues to govern distribution. Check both projects for overlapping work at pickup. Obtain project owner approval before contacting maintainers or opening issues in another repository.
 
 ## 165 · Task 3.2d — Investigate bounded-memory approximate percentiles
 
