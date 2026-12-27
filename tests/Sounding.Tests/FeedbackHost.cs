@@ -16,6 +16,7 @@ namespace Sounding
         private readonly Action<ViewCommand, Guid> queue = (_, _) => { };
         private bool visible = true;
         internal Guid Target, ConfirmationId;
+        internal IntPtr FloatingFocus { get; set; }
         internal bool Interactive { get; private set; }
         internal int Labels { get; private set; }
 
@@ -86,6 +87,7 @@ namespace Noesis
 
     internal sealed class Button : FrameworkElement
     {
+        internal bool Focusable { get; set; } = true;
         internal string Content { get; set; } = "";
         internal object Background { get; set; } = new();
     }

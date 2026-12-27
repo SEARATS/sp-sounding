@@ -237,6 +237,7 @@ namespace Sounding
         private readonly Button?[] buttons = new Button?[(int)ViewCommand.Discard + 1];
         private readonly Dictionary<string, object> named = new Dictionary<string, object>();
         private readonly TextBox[]? fields;
+        private FloatingEdit floatingEdit;
         private readonly PlacementOwners owners;
         private bool visible, away, presented;
         internal bool Retired => queue == null;
@@ -287,6 +288,8 @@ namespace Sounding
                     var editor = NativeUi.Entry("");
                     editor.MaxLength = int.Parse((string)slot.Tag, CultureInfo.InvariantCulture);
                     fields[i] = Mount(slot, editor);
+                    editor.GotKeyboardFocus += EditorFocused;
+                    editor.LostKeyboardFocus += EditorBlurred;
                     fields[i].TextChanged += Edited;
                 }
                 for (int i = 1; i < buttons.Length; i++)
@@ -297,6 +300,7 @@ namespace Sounding
                     buttons[i] = Mount(slot, button);
                     // Stop the routed event at the control. The factory callback owns dispatch.
                     button.Click += HandleClick;
+                    if (FloatingEdit.Handles(command)) button.PreviewMouseLeftButtonDown += CapturePressed;
                     CopyLocal(slot, button, Control.BackgroundProperty);
                 }
             }
@@ -363,7 +367,17 @@ namespace Sounding
             // Pop-Out packs its visuals into a texture. Its coordinates (for
             // example 480,480) must never become AGI's saved in-game layout.
             // The host item keeps its stable type on both displays.
-            if (!home) Window.Name = "FloatingProfiler" + kind;
+            if (!home)
+            {
+                Window.Name = "FloatingProfiler" + kind;
+                // Pop-Out sizes the visual independently of CanResize. Its default
+                // minimum leaves just the title visible after a corner drag.
+                if (kind == CaptureView.Panel)
+                {
+                    Window.MinWidth = root.Width;
+                    Window.MinHeight = ViewPlacement.MinimumPanelHeight + ViewPlacement.TitleHeight;
+                }
+            }
             // The secondary host forwards hover over its resize band but can consume the press.
             float inset = WindowTransfer.TitleInset(kind, home);
             Window.Padding = new Thickness(0, inset, inset, 0);
@@ -407,6 +421,37 @@ namespace Sounding
             if (!named.TryGetValue(name, out var value))
                 named[name] = value = root.FindName(name) ?? throw new InvalidDataException("Missing element " + name);
             return (T)value;
+        }
+
+        /// <summary>Gives the focused field the same gameplay protection as a native game editor.</summary>
+        /// <param name="sender">The mounted text box receiving keyboard focus.</param>
+        /// <param name="args">Noesis focus transition on the UI thread.</param>
+        private void EditorFocused(object sender, KeyboardFocusChangedEventArgs args)
+        {
+            if (!Detached && queue != null && sender is TextBox editor && editor.IsKeyboardFocusWithin)
+            {
+                EditorCapture.Acquire(editor);
+                if (away) floatingEdit.Begin(editor, buttons);
+            }
+        }
+
+        /// <summary>Ends gameplay protection when the field loses keyboard focus.</summary>
+        /// <param name="sender">The previously focused text box.</param>
+        /// <param name="args">Noesis focus transition on the UI thread.</param>
+        private void EditorBlurred(object sender, KeyboardFocusChangedEventArgs args)
+        {
+            if (sender is TextBox editor)
+            {
+                floatingEdit.End(editor, buttons);
+                EditorCapture.Release(editor);
+            }
+        }
+
+        /// <summary>Handles host transfers and scene changes that omit the focus event.</summary>
+        private void ReleaseEditors()
+        {
+            if (fields != null)
+                foreach (var field in fields) EditorCapture.Release(field);
         }
 
         internal bool Editing
@@ -459,6 +504,8 @@ namespace Sounding
         /// <summary>Stops tracking the old drag handle and marks the visual unavailable for painting.</summary>
         private void Unloaded(object sender, RoutedEventArgs args)
         {
+            floatingEdit.Detach(buttons);
+            ReleaseEditors();
             UnhookDrag();
             Binding = new object();
             Detached = true;
@@ -478,10 +525,30 @@ namespace Sounding
             }, Target);
         }
 
+        internal IntPtr FloatingFocus => away ? Desktop.PlayerFocus() : IntPtr.Zero;
+
+        /// <summary>Records the local editor before the game can clear it during a button press.</summary>
+        /// <param name="sender">A capture button on this panel.</param>
+        /// <param name="args">The original Noesis pointer event, left unhandled.</param>
+        /// <remarks>Runs on the UI thread. A press alone never dispatches an action.</remarks>
+        private void CapturePressed(object sender, MouseButtonEventArgs args)
+        {
+            if (sender is Button button && away && !Detached && visible)
+                floatingEdit.Press(button, floatingEdit.Active ? FloatingFocus : IntPtr.Zero);
+        }
+
         /// <summary>Routes a button click using the painted prompt or recording identity.</summary>
         private void Click(ViewCommand command)
         {
             if (Detached || !visible) return;
+            // Pop-Out checks the field before the next release. Keep the caret
+            // within this view only. Never activate a window or replace another
+            // focus owner. Stop closes the editor and needs no caret.
+            if (away && FloatingEdit.Handles(command) &&
+                floatingEdit.Complete(buttons[(int)command]!, FloatingFocus) is TextBox editor &&
+                command != ViewCommand.Stop && editor.IsEnabled && editor.IsVisible &&
+                editor.Keyboard is { FocusedElement: null })
+                editor.Focus();
             queue?.Invoke(command, command == ViewCommand.Confirm || command == ViewCommand.Dismiss ||
                 command == ViewCommand.DropChanges ? ConfirmationId : Target);
         }
@@ -517,7 +584,15 @@ namespace Sounding
             visible = true;
             away = transferred;
             Interaction(placing);
-            if (away) return;
+            if (away)
+            {
+                if (kind == CaptureView.Panel)
+                {
+                    float body = ViewPlacement.FloatingBody(panelHeight, Window.Height);
+                    if (root.Height != body) root.Height = body;
+                }
+                return;
+            }
             homePosition = (Window.X, Window.Y);
             // The host is available before the new window has a visual parent.
             // Only resolve on layout changes so a refresh cannot undo an ongoing drag.
@@ -638,6 +713,7 @@ namespace Sounding
         /// <summary>Disables callbacks without touching a possibly destroyed native tree.</summary>
         internal void Abandon()
         {
+            ReleaseEditors();
             queue = null;
             visible = false;
             Detached = true;
@@ -647,6 +723,7 @@ namespace Sounding
         /// <summary>Retires input and removes native event handlers only while the visual is attached.</summary>
         public void Dispose()
         {
+            ReleaseEditors();
             visible = false;
             queue = null;
             if (Detached) return;
@@ -658,9 +735,18 @@ namespace Sounding
             if (dragHeader?.IsMouseCaptured == true) dragHeader.ReleaseMouseCapture();
             UnhookDrag();
             if (fields != null)
-                foreach (var field in fields) field.TextChanged -= Edited;
+                foreach (var field in fields)
+                {
+                    field.GotKeyboardFocus -= EditorFocused;
+                    field.LostKeyboardFocus -= EditorBlurred;
+                    field.TextChanged -= Edited;
+                }
             foreach (var button in buttons)
-                if (button != null) button.Click -= HandleClick;
+                if (button != null)
+                {
+                    button.PreviewMouseLeftButtonDown -= CapturePressed;
+                    button.Click -= HandleClick;
+                }
         }
     }
 }

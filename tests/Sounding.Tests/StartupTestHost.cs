@@ -103,31 +103,44 @@ namespace UnityEngine.InputSystem
 {
     internal enum Key { None, F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12,
         A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
-        Semicolon, Quote, Slash, Backslash, LeftAlt, LeftMeta, RightMeta }
+        Semicolon, Quote, Slash, Backslash, LeftAlt, RightAlt, LeftMeta, RightMeta }
     internal sealed class Keyboard
     {
-        internal readonly record struct Keys(bool Ctrl, bool Shift, Key? First = null, Key? Second = null);
+        internal readonly record struct Keys(bool Ctrl, bool Shift, Key? First = null, Key? Second = null,
+            Key? Third = null);
         internal readonly record struct Button(bool isPressed);
 
         public static Keyboard current { get; } = new();
         internal Keys Pressed;
         public Button ctrlKey => new(Pressed.Ctrl);
-        public Button altKey => this[Key.LeftAlt];
+        public Button altKey => new(this[Key.LeftAlt].isPressed || this[Key.RightAlt].isPressed);
         public Button shiftKey => new(Pressed.Shift);
-        public Button this[Key key] => new(key == Pressed.First || key == Pressed.Second);
+        public Button this[Key key] => new(key == Pressed.First || key == Pressed.Second ||
+            key == Pressed.Third);
 
-        // Single-chord fixtures can still press and release all three keys together.
+        // Single-chord fixtures can press and release a default binding together.
         public Key HeldKey = Key.U;
+        public Key Prefix = Key.Backslash;
         public bool ShortcutHeld
         {
-            get => Pressed.Ctrl && Pressed.Shift && this[HeldKey].isPressed;
-            set => Pressed = value ? new(true, true, HeldKey) : default;
+            get => this[Prefix].isPressed && this[HeldKey].isPressed;
+            set => Pressed = value ? new(false, false, HeldKey, Prefix) : default;
         }
     }
 }
 
 namespace SeaPower
 {
+    internal sealed class InputHandler
+    {
+        internal static InputHandler? Current;
+        /// <summary>Simulates the game handler appearing only in a mission.</summary>
+        internal static bool InstanceExists(bool log) => Current != null;
+        internal static InputHandler Instance => Current ?? throw new InvalidOperationException("No game input.");
+        internal bool typingActive;
+        internal Noesis.TextBox? typingElement;
+    }
+
     internal enum SceneIndex { MainMenu, Mission, ScenarioEditor, DynamicCampaign, LinearCampaign }
     internal sealed class SceneCreator
     {

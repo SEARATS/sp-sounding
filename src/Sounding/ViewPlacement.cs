@@ -34,6 +34,7 @@ namespace Sounding
     internal sealed class ViewPlacement
     {
         internal const float TitleHeight = 26;
+        internal const float MinimumPanelHeight = 490;
         private const float Right = -1;
         private const float Inset = 18;
         private readonly ConfigEntry<float> x, y;
@@ -78,8 +79,13 @@ namespace Sounding
         {
             float preferred = Math.Min(830, hostHeight - 100);
             float available = (float)Math.Floor(hostHeight - Math.Max(0, top) - TitleHeight);
-            return Math.Max(490, Math.Min(preferred, available));
+            return Math.Max(MinimumPanelHeight, Math.Min(preferred, available));
         }
+
+        /// <summary>Fits the floating body to an explicit host resize without changing the remembered home height.</summary>
+        internal static float FloatingBody(float homeHeight, float requestedHeight) =>
+            float.IsNaN(requestedHeight) ? homeHeight :
+                Math.Max(MinimumPanelHeight, Math.Min(homeHeight, (float)Math.Floor(requestedHeight - TitleHeight)));
 
         /// <summary>Fits the visual only. An oversized window keeps its top left corner accessible.</summary>
         internal static (float X, float Y) Fit(float left, float top, float hostWidth, float hostHeight,

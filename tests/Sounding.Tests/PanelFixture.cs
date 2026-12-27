@@ -29,6 +29,9 @@ internal static class PanelFixture
         Check(!transfer.Wait(false, false) && !transfer.Wait(true, true) && transfer.Wait(true, false),
             "Close or monitor loss waited for a transfer.");
         CheckInput();
+        CheckEditorCapture();
+        CheckFloatingEdit();
+        CheckConsecutiveClicks();
         CheckShortcutProfiles();
         ConfiguredShortcuts();
         foreach (var sample in Enum.GetValues<EndSample>()) CheckPhaseShortcut(sample);
@@ -41,6 +44,146 @@ internal static class PanelFixture
         }
         finally { Directory.Delete(root, true); }
         Console.WriteLine("PASS panel markup, placement, gated input, controls, visibility, navigation, export, and stale events");
+    }
+
+    /// <summary>Checks the gameplay typing guard across focus loss, transfer, and teardown.</summary>
+    private static void CheckEditorCapture()
+    {
+        var home = new Noesis.TextBox();
+        var floating = new Noesis.TextBox();
+        EditorCapture.Acquire(home);
+        var input = SeaPower.InputHandler.Current = new SeaPower.InputHandler();
+        try
+        {
+            EditorCapture.Acquire(home);
+            Check(input.typingActive && input.typingElement == home, "Gameplay received an unguarded edit.");
+            EditorCapture.Acquire(floating);
+            EditorCapture.Release(home);
+            Check(input.typingActive && input.typingElement == floating, "A retired editor released its successor.");
+            EditorCapture.Release(floating);
+            EditorCapture.Release(floating);
+            Check(!input.typingActive && input.typingElement == null, "Gameplay stayed blocked after editing.");
+            input.typingActive = true;
+            input.typingElement = new Noesis.TextBox();
+            EditorCapture.Release(home);
+            Check(input.typingActive && input.typingElement != null, "Unload cleared another window's editor.");
+        }
+        finally { SeaPower.InputHandler.Current = null; }
+        EditorCapture.Release(home);
+    }
+
+    /// <summary>Preserves the current text recipient through a floating button press and cancellation.</summary>
+    private static void CheckFloatingEdit()
+    {
+        var buttons = new Noesis.Button[(int)ViewCommand.Discard + 1];
+        for (int i = 1; i < buttons.Length; i++) buttons[i] = new Noesis.Button();
+        var arm = buttons[(int)ViewCommand.Arm];
+        var mark = buttons[(int)ViewCommand.Mark];
+        mark.Focusable = false;
+        var first = new Noesis.TextBox();
+        var second = new Noesis.TextBox();
+        FloatingEdit edit = default;
+        Check(!edit.Active, "A normal press lost focus.");
+        edit.Begin(first, buttons);
+        Check(!arm.Focusable && !buttons[(int)ViewCommand.BeginPhase].Focusable &&
+            !buttons[(int)ViewCommand.EndPhase].Focusable && !mark.Focusable &&
+            buttons[(int)ViewCommand.Discard].Focusable, "Incorrect deferred button set.");
+        edit.Begin(second, buttons);
+        edit.End(first, buttons);
+        Check(!arm.Focusable && edit.Active && !buttons[(int)ViewCommand.Stop].Focusable &&
+            !FloatingEdit.Handles(ViewCommand.Discard), "A stale blur dismissed the new editor.");
+        edit.End(second, buttons);
+        edit.End(second, buttons);
+        Check(!edit.Active && arm.Focusable && buttons[(int)ViewCommand.Stop].Focusable,
+            "The real blur left capture controls disabled for keyboard input.");
+        edit.Begin(first, buttons);
+        edit.Press(arm, 17);
+        edit.End(first, buttons);
+        Check(edit.Complete(arm, 17) == first && edit.Complete(arm, 17) == null,
+            "Only a matching completed click may recover a caret once.");
+        edit.Begin(first, buttons);
+        edit.Press(arm, 17);
+        edit.End(first, buttons);
+        Check(edit.Complete(arm, 18) == null, "A different player window recovered an editor.");
+        edit.Begin(first, buttons);
+        edit.Press(arm, 17);
+        edit.Begin(second, buttons);
+        edit.End(second, buttons);
+        Check(edit.Complete(arm, 17) == null, "A newer editor did not supersede the earlier press.");
+        edit.Begin(first, buttons);
+        edit.Press(arm, 17);
+        edit.Detach(buttons);
+        Check(arm.Focusable && !mark.Focusable && !edit.Active && edit.Complete(arm, 17) == null,
+            "An edit changed the original focus policy.");
+    }
+
+    /// <summary>Runs consecutive floating actions without an intervening main-window click or a shortcut.</summary>
+    private static void CheckConsecutiveClicks()
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var plugin = new Plugin(_ => null);
+        Action Bind(string name) => typeof(Plugin).GetMethod(name, flags)!.CreateDelegate<Action>(plugin);
+        var tick = Bind("LateUpdate");
+        var keyboard = Keyboard.current;
+        var domain = Sounding.AppDomain.CurrentDomain;
+        var previous = (domain.KeelType, keyboard.Pressed, Application.Focused, reportOpen, starting, gateReads);
+        try
+        {
+            domain.KeelType = typeof(PanelFixture);
+            Application.Focused = true;
+            keyboard.Pressed = default;
+            reportOpen = starting = false;
+            Bind("OnEnable")();
+            tick();
+            var session = ((StartupSession)typeof(Plugin).GetField("session", flags)!.GetValue(plugin)!).Captures;
+            keyboard.Pressed = new(false, false, Key.H, Key.Backslash);
+            tick();
+            keyboard.Pressed = default;
+            tick();
+            var windows = NativeWindows.Last!;
+            void Click(ViewCommand action)
+            {
+                windows.Click(action, windows.panel!.Target);
+                tick();
+                tick();
+            }
+            Click(ViewCommand.PhasesTab);
+            var surface = windows.panel!;
+            surface.Type("PhaseLabel", "test");
+            surface.Type("PhaseNote", "first");
+            windows.Editing = true;
+            Application.Focused = false;
+            surface.FloatingFocus = 41;
+            tick();
+            int before = gateReads;
+            // Model the native editor losing its caret after pointer down.
+            // The player window still owns the completed button click.
+            windows.Editing = false;
+            Click(ViewCommand.Arm);
+            Check(session.IsSampling, "A focused floating click failed to arm.");
+            var history = session.History!;
+            // The panel binds the new capture at its next shared refresh. A
+            // user cannot click Begin on the preceding, disabled surface.
+            Check(SpinWait.SpinUntil(() =>
+            {
+                tick();
+                return surface.Target == session.CaptureId && surface.Control(ViewCommand.BeginPhase).IsEnabled;
+            }, 2000), "The floating panel never offered Begin for the current capture.");
+            Click(ViewCommand.BeginPhase);
+            Check(history.Phases.Active?.Start.Id == "P0001" && history.Bookmarks.Newest.Label == "test",
+                "A second click after Arm failed to begin the named phase.");
+            Click(ViewCommand.Mark);
+            Click(ViewCommand.EndPhase);
+            Check(history.Bookmarks.Count == 3 && history.Phases.Active == null,
+                "Consecutive floating actions lost or duplicated a boundary.");
+            Click(ViewCommand.Stop);
+            Check(!session.IsSampling && gateReads == before + 5, "Expected one Keel check per click.");
+        }
+        finally
+        {
+            Bind("OnDisable")();
+            (domain.KeelType, keyboard.Pressed, Application.Focused, reportOpen, starting, gateReads) = previous;
+        }
     }
 
     /// <summary>Checks named template parts, scrolling layout, command coverage, and compact-view columns.</summary>
@@ -137,6 +280,16 @@ internal static class PanelFixture
     {
         const float left = 492, top = 143, width = 578, title = ViewPlacement.TitleHeight;
         const float scaled = 1080 / 1.1f;
+        // The Windows floating host accepted a 30-unit title-only resize.
+        // Constrain its body while retaining the original size for the return.
+        const float home = 830;
+        Check(ViewPlacement.FloatingBody(home, 30) == 490 &&
+            ViewPlacement.FloatingBody(home, 516) == 490 &&
+            ViewPlacement.FloatingBody(home, 584.9f) == 558 &&
+            ViewPlacement.FloatingBody(home, 950) == home &&
+            ViewPlacement.FloatingBody(home, float.NaN) == home &&
+            ViewPlacement.FloatingBody(620, 856) == 620,
+            "Floating resize must preserve the fixed controls and the home size.");
         Check(ViewPlacement.PanelHeight(1080, top) == 830 && ViewPlacement.PanelHeight(scaled, top) == 812 &&
             ViewPlacement.PanelHeight(scaled, 53.3f / 1.1f) == 830, "Unexpected body height before or after a drag.");
         foreach (float height in new[] { 1080, scaled, 720, 600, 516, 480, 1080 })
@@ -255,6 +408,7 @@ internal static class PanelFixture
         var plugin = new Plugin(_ => null);
         if (legacy)
         {
+            plugin.Config.Bind("Controls", "PanelFunctionKey", "H", "");
             plugin.Config.Bind("Controls", "BeginPhaseKey", "B", "");
             plugin.Config.Bind("Controls", "EndPhaseKey", "E", "");
             plugin.Config.Bind("Controls", "BookmarkKey", "M", "");
@@ -268,7 +422,7 @@ internal static class PanelFixture
         var previous = (domain.KeelType, keyboard.Pressed, Application.Focused, reportOpen, starting, gateReads);
         void Press(Key key, bool sampleRelease = true)
         {
-            keyboard.Pressed = new(true, true, key);
+            keyboard.Pressed = legacy ? new(true, true, key) : new(false, false, key, Key.Backslash);
             tick();
             keyboard.Pressed = default;
             if (sampleRelease) tick();
@@ -305,6 +459,13 @@ internal static class PanelFixture
             {
                 Click(ViewCommand.Cancel, id);
                 Check(windows.panel!.ConfirmationId != Guid.Empty, "Cancel did not open a prompt.");
+                var token = windows.panel.ConfirmationId;
+                keyboard.Pressed = new(false, false, Key.Slash, Key.U);
+                tick();
+                keyboard.Pressed = default;
+                tick();
+                Check(session.IsSampling && windows.panel.ConfirmationId == token,
+                    "Stop bypassed the Cancel prompt.");
             }
 
             // Count only the polls around E. Opening or dismissing a prompt has its own gate read.
@@ -323,7 +484,7 @@ internal static class PanelFixture
                 EndSample.MissingCtrl => new(false, true, end),
                 EndSample.MissingShift or EndSample.ShiftLast => new(true, false, end),
                 EndSample.ConflictingLetters => new(true, true, mark, end),
-                _ => new(true, true, end)
+                _ => legacy ? new(true, true, end) : new(false, false, end, Key.Backslash)
             };
             // A chord pressed and released between updates has no down sample.
             if (sample != EndSample.BetweenUpdates) tick();
@@ -339,7 +500,7 @@ internal static class PanelFixture
             keyboard.Pressed = default;
             tick();
             bool accepted = sample is EndSample.Capture or EndSample.Phases or EndSample.ModifiersHeld or EndSample.ShiftLast;
-            bool reachesKeel = accepted || sample is EndSample.Starting or EndSample.Report or EndSample.Prompt;
+            bool reachesKeel = accepted || sample is EndSample.Starting or EndSample.Report;
             int reads = gateReads - before;
             Check(reads == (reachesKeel ? 1 : 0), $"Unexpected Keel reads around End for {sample}: {reads}.");
             if (sample == EndSample.Prompt) Click(ViewCommand.Dismiss, windows.panel!.ConfirmationId);
@@ -376,23 +537,28 @@ internal static class PanelFixture
             "EndPhaseKey", "StopKey", "DiscardKey" };
         var commands = new[] { ViewCommand.Panel, ViewCommand.Arm, ViewCommand.Mark, ViewCommand.BeginPhase,
             ViewCommand.EndPhase, ViewCommand.Stop, ViewCommand.Discard };
-        var defaults = new[] { Key.H, Key.U, Key.V, Key.Semicolon, Key.Quote, Key.Slash, Key.Backslash };
+        var defaults = new[] { Key.H, Key.U, Key.V, Key.Semicolon, Key.Quote, Key.U, Key.V };
+        var previousDefaults = new[] { Key.H, Key.U, Key.V, Key.Semicolon, Key.Quote, Key.Slash, Key.Backslash };
         var old = new[] { Key.F9, Key.F8, Key.M, Key.B, Key.E, Key.S, Key.D };
         var keyboard = Keyboard.current;
         var previous = keyboard.Pressed;
         try
         {
             CheckProfile(Array.Empty<string>(), defaults, 0);
+            CheckProfile(defaults.Select((key, i) => (i < 5 ? "backslash+" : "slash+") + key).ToArray(), defaults, 0);
+            CheckProfile(previousDefaults.Select(key => key.ToString()).ToArray(), previousDefaults, 7);
+            CheckProfile(new[] { "Backslash+H", "h", "None", "Slash+1", "Slash+", "Slash+Backslash", "Ctrl+U" },
+                new[] { Key.H, Key.H, Key.None, Key.None, Key.None, Key.None, Key.None }, 5);
             CheckProfile(new[] { "9", "8", "m", "B", "e", "S", "D" }, old, 7);
             CheckProfile(new[] { "12", "3", "None", "z", "Y", "", "F6" },
                 new[] { Key.F12, Key.F3, Key.None, Key.Z, Key.Y, Key.None, Key.F6 }, 5);
             var config = new BepInEx.Configuration.ConfigFile();
-            config.Bind("Controls", "DiscardKey", "h", "");
+            config.Bind("Controls", "DiscardKey", "backslash+h", "");
             var warnings = new List<string>();
             var conflict = new ShortcutBindings(config, warnings.Add);
-            keyboard.Pressed = new(true, true, Key.H);
+            keyboard.Pressed = new(false, false, Key.H, Key.Backslash);
             conflict.Read(keyboard, out bool blocked);
-            Check(blocked && warnings.Count == 1 && conflict.Hint(ViewCommand.Panel) == "Key conflict",
+            Check(blocked && warnings.Count == 2 && conflict.Hint(ViewCommand.Panel) == "Key conflict",
                 "A duplicate binding could discard or toggle.");
             foreach (var invalid in new[] { "1", "0", "None", "", "Ctrl+B", "é", "F13", "LeftAlt", "A,B" })
                 Check(ShortcutBindings.Parse(invalid) == Key.None, $"Accepted {invalid}.");
@@ -411,26 +577,58 @@ internal static class PanelFixture
             {
                 var key = expected[i];
                 var action = commands[i];
-                Check(keys.Hint(action) == (key == Key.None ? "Shortcut off" : "Ctrl+Shift+" + key),
+                bool pair = saved.Length == 0 || saved[i].Contains('+');
+                var prefix = i < 5 ? Key.Backslash : Key.Slash;
+                Check(keys.Hint(action) == (key == Key.None ? "Shortcut off" : (pair ? prefix + "+" : "Ctrl+Shift+") + key),
                     $"Mismatched hint for {action}.");
                 if (i < saved.Length)
                     Check(config.Bind("Controls", names[i], "", "").Value == saved[i], "Changed a saved binding.");
-                keyboard.Pressed = new(true, true, key);
+                keyboard.Pressed = pair ? new(false, false, key, prefix) : new(true, true, key);
                 Check(keys.Read(keyboard, out bool duplicate) == (key == Key.None ? ViewCommand.None : action) &&
                     !duplicate, $"Unexpected assignment for {action}.");
                 if (key == Key.None) continue;
-                foreach (var extra in new[] { Key.LeftAlt, Key.LeftMeta, Key.RightMeta })
+                foreach (var extra in new[] { Key.LeftAlt, Key.RightAlt, Key.LeftMeta, Key.RightMeta })
                 {
-                    keyboard.Pressed = new(true, true, key, extra);
+                    keyboard.Pressed = pair ? new(false, false, key, prefix, extra) : new(true, true, key, extra);
                     keys.Read(keyboard, out bool blocked);
                     Check(blocked, "An extra modifier dispatched a shortcut.");
+                }
+                if (!pair) continue;
+                keyboard.Pressed = new(true, true, key, prefix);
+                keys.Read(keyboard, out bool mixed);
+                Check(mixed, "Mixed modifiers bypassed the conflict latch.");
+                foreach (var input in new Keyboard.Keys[] { new(false, false, key),
+                    new(false, false, key, Key.RightAlt), new(false, false, prefix) })
+                {
+                    keyboard.Pressed = input;
+                    Check(keys.Read(keyboard, out _) == ViewCommand.None, $"A subset or right Alt invoked {action}.");
                 }
             }
             if (saved.Length != 0) return;
             foreach (var key in old.Concat(new[] { Key.K, Key.P, Key.G }))
             {
-                keyboard.Pressed = new(true, true, key);
+                keyboard.Pressed = new(false, false, key, Key.Backslash);
                 Check(keys.Read(keyboard, out _) == ViewCommand.None, "A game or mod chord reached Sounding.");
+            }
+            foreach (var key in previousDefaults)
+            {
+                keyboard.Pressed = new(true, true, key);
+                Check(keys.Read(keyboard, out _) == ViewCommand.None, "A previous default reached a fresh profile.");
+            }
+            foreach (var input in new Keyboard.Keys[] { new(false, false, Key.U, Key.Slash, Key.Backslash),
+                new(false, false, Key.U, Key.V, Key.Backslash), new(true, false, Key.V, Key.Slash),
+                new(false, true, Key.V, Key.Backslash) })
+            {
+                var gate = new ShortcutGate();
+                keyboard.Pressed = input;
+                var chord = keys.Read(keyboard, out bool conflict);
+                Check(conflict && !gate.Press(chord, conflict, true, false), "An ambiguous pair dispatched.");
+                keyboard.Pressed = new(false, false, Key.V, Key.Backslash);
+                chord = keys.Read(keyboard, out conflict);
+                Check(!gate.Press(chord, conflict, true, false), "A modifier release bypassed the latch.");
+                gate.Press(ViewCommand.None, false, true, false);
+                Check(gate.Press(chord, conflict, true, false) && !gate.Press(chord, conflict, true, false),
+                    "A new eligible pair did not dispatch exactly once.");
             }
         }
     }
@@ -471,7 +669,7 @@ internal static class PanelFixture
                     keyboard.ShortcutHeld = false;
                     read(out _);
                     keyboard.HeldKey = letter;
-                    keyboard.ShortcutHeld = true;
+                    keyboard.Pressed = letter == Key.V ? new(false, false, letter, Key.Backslash) : new(true, true, letter);
                     bool pressed = read(out var actual);
                     return (command == ViewCommand.None ? !pressed : pressed && actual == command) && !read(out _);
                 }
@@ -531,6 +729,7 @@ internal static class PanelFixture
         Application.Focused = true;
         tick();
         Check(NativeWindows.Last == windows, "A queued background click closed the panel or replayed on focus.");
+        CheckFloatingDispatch(windows, tick);
         keyboard.HeldKey = Key.V;
         windows.Click(ViewCommand.Panel, Guid.Empty);
         keyboard.ShortcutHeld = true;
@@ -553,6 +752,33 @@ internal static class PanelFixture
         Message("OnDisable")();
         domain.KeelType = previous;
         keyboard.HeldKey = Key.U;
+    }
+
+    /// <summary>Counts dispatches from the same floating attachment while the Unity window is unfocused.</summary>
+    private static void CheckFloatingDispatch(NativeWindows windows, Action tick)
+    {
+        var panel = windows.panel!;
+        int before = gateReads;
+        Application.Focused = false;
+        panel.FloatingFocus = 41;
+        windows.Click(ViewCommand.Panel, Guid.Empty);
+        tick();
+        windows.Click(ViewCommand.Arm, Guid.Empty);
+        panel.FloatingFocus = 42;
+        tick();
+        windows.Click(ViewCommand.Arm, Guid.Empty);
+        panel.FloatingFocus = 0;
+        tick();
+        Check(gateReads == before, "Wrong window, lost focus, or an unrelated command reached Keel.");
+        panel.FloatingFocus = 41;
+        reportOpen = true;
+        windows.Click(ViewCommand.Arm, Guid.Empty);
+        tick();
+        tick();
+        Check(gateReads == before + 1 && panel.Target == Guid.Empty, "The report did not gate one floating click.");
+        panel.FloatingFocus = 0;
+        reportOpen = false;
+        Application.Focused = true;
     }
 
     /// <summary>Replays panel controls, selection, and export while checking recording and view identity.</summary>

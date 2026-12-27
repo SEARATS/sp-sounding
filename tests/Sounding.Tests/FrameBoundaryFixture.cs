@@ -161,8 +161,9 @@ internal static class FrameBoundaryFixture
         var update = Bind("LateUpdate");
         update();
         var captures = ((StartupSession)typeof(Plugin).GetField("session", flags)!.GetValue(plugin)!).Captures;
-        void Press(Key key)
+        void Press(Key key, Key prefix = Key.Backslash)
         {
+            Keyboard.current.Prefix = prefix;
             Keyboard.current.HeldKey = key;
             Keyboard.current.ShortcutHeld = true;
             update();
@@ -177,13 +178,13 @@ internal static class FrameBoundaryFixture
         Press(Key.U);
         if (!captures.IsSampling || captures.CaptureId != first) throw new InvalidDataException("Repeated Arm lost the active capture.");
         Report = true;
-        Press(Key.Slash);
+        Press(Key.U, Key.Slash);
         Report = false;
         Application.Focused = false;
-        Press(Key.Slash);
+        Press(Key.U, Key.Slash);
         Application.Focused = true;
         Press(Key.V);
-        Press(Key.Slash);
+        Press(Key.U, Key.Slash);
         var frozen = captures.Frozen ?? throw new InvalidDataException("Stop missed.");
         if (frozen.Catalog is not { Width: 1920, Height: 1080, FrameCap: 60, VSync: 1, PluginIds: ["test.example"] })
             throw new InvalidDataException("The arm-time display and registry snapshot was lost before the first frame.");
@@ -191,24 +192,27 @@ internal static class FrameBoundaryFixture
             throw new InvalidDataException("Mark was repeated or an unfocused command was accepted.");
         using (captures.BeginExport(frozen.LastSegment.CaptureId))
         {
-            Press(Key.Backslash);
+            Press(Key.V, Key.Slash);
             if (captures.State != CaptureState.Writing) throw new InvalidDataException("Discard interrupted writing.");
         }
         Press(Key.U);
         Report = true;
-        Press(Key.Backslash);
+        Press(Key.V, Key.Slash);
         Report = false;
         Application.Focused = false;
-        Press(Key.Backslash);
+        Press(Key.V, Key.Slash);
         Application.Focused = true;
         if (captures.Frozen != frozen || ((CapturePanel?)typeof(Plugin).GetField("panel", flags)!.GetValue(plugin))?.Visible == true)
             throw new InvalidDataException("Repeated Arm or a gated Discard affected the closed panel.");
-        Press(Key.Backslash);
+        Press(Key.V, Key.Slash);
         var panel = (CapturePanel)typeof(Plugin).GetField("panel", flags)!.GetValue(plugin)!;
         if (captures.State != CaptureState.Frozen || !panel.Views.PanelVisible || panel.Confirmation != ViewCommand.Discard)
             throw new InvalidDataException("Unsaved discard bypassed confirmation.");
         var queue = typeof(Plugin).GetMethod("Queue", flags)!.CreateDelegate<Action<ViewCommand, Guid>>(plugin);
         var firstPrompt = panel.ConfirmationId;
+        Press(Key.H);
+        if (panel.ConfirmationId != firstPrompt || !panel.Views.PanelVisible)
+            throw new InvalidDataException("The Panel shortcut dismissed a confirmation.");
         // The indicator may have consumed the shared update before Stop. A shortcut
         // can request a dialog before the first panel has attached and painted it.
         if (NativeWindows.Last?.panel?.ConfirmationId != firstPrompt)
@@ -226,7 +230,7 @@ internal static class FrameBoundaryFixture
                     view.Target == first && view.ConfirmationId == firstPrompt;
             }, TimeSpan.FromSeconds(2)))
             throw new InvalidDataException("Discard never reached the current visual.");
-        Press(Key.Backslash);
+        Press(Key.V, Key.Slash);
         if (panel.ConfirmationId != firstPrompt || captures.Frozen != frozen)
             throw new InvalidDataException("Repeated or held Discard confirmed a prompt.");
         queue(ViewCommand.Dismiss, firstPrompt);
@@ -234,7 +238,7 @@ internal static class FrameBoundaryFixture
         if (captures.Frozen != frozen) throw new InvalidDataException("Refusing Discard lost the capture.");
         if (panel.Confirmation != ViewCommand.None || NativeWindows.Last?.panel?.ConfirmationId != Guid.Empty)
             throw new InvalidDataException("Refusing the painted Discard did not close the prompt.");
-        Press(Key.Backslash);
+        Press(Key.V, Key.Slash);
         queue(ViewCommand.Confirm, firstPrompt);
         update();
         if (captures.Frozen != frozen) throw new InvalidDataException("A stale confirmation was accepted.");

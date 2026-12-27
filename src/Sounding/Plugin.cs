@@ -42,6 +42,7 @@ namespace Sounding
         private ViewCommand pending;
         private Guid pendingTarget;
         private object? pendingSource;
+        private IntPtr pendingFocus;
         private bool uiFailed;
         private Guid sessionId;
         private Guid reportedBroadCapture;
@@ -285,8 +286,10 @@ namespace Sounding
             var keyboard = Keyboard.current;
             bool conflict = false;
             command = keyboard == null ? ViewCommand.None : bindings!.Read(keyboard, out conflict);
-            return shortcuts.Press(command, conflict, command != ViewCommand.None && Application.isFocused,
-                command != ViewCommand.None && windows?.Editing == true);
+            // Latch rejected edges too. Dismissing a prompt must not dispatch a still-held shortcut.
+            bool blocked = command != ViewCommand.None &&
+                (windows?.Editing == true || panel != null && panel.Confirmation != ViewCommand.None);
+            return shortcuts.Press(command, conflict, command != ViewCommand.None && Application.isFocused, blocked);
         }
 
         /// <summary>Applies cutoffs, edits, and controls before checkpoint scheduling and window refresh.</summary>
@@ -342,6 +345,8 @@ namespace Sounding
             pending = action;
             pendingTarget = target;
             pendingSource = windows?.Source(action);
+            pendingFocus = Application.isFocused ? IntPtr.Zero :
+                windows?.FloatingFocus(pendingSource, action) ?? IntPtr.Zero;
             pendingEnd = action == ViewCommand.EndPhase ? windows?.PaintedPhase :
                 action >= ViewCommand.Branch1 && action <= ViewCommand.JumpBookmark ? windows?.ReviewTarget(action) : null;
         }
@@ -398,13 +403,22 @@ namespace Sounding
             if (session == null || readKeel == null) return;
             var action = pending;
             var source = pendingSource;
+            var focus = pendingFocus;
+            pendingFocus = IntPtr.Zero;
             pending = ViewCommand.None;
             pendingSource = null;
             bool shortcut = ReadShortcut(out var command);
             bool pressed = shortcut;
             bool armPressed = pressed && command == ViewCommand.Arm;
             if (pressed) action = command == ViewCommand.Panel ? ViewCommand.Panel : ViewCommand.None;
-            else if (action != ViewCommand.None) pressed = Application.isFocused;
+            else if (action != ViewCommand.None)
+            {
+                // Unity can lose focus to the player's own floating editor. Only
+                // honor that click while the same foreground window still owns it.
+                pressed = focus != IntPtr.Zero
+                    ? windows?.FloatingFocus(source, action) == focus
+                    : Application.isFocused;
+            }
 
             // Keel updates its report in Update. Read its state here before handling any Sounding input.
             // GetUiState allocates a snapshot, so poll only while waiting for startup or on an input edge.

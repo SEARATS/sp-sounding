@@ -15,6 +15,106 @@ using Window = SeapowerUI.Window;
 
 namespace Sounding
 {
+    // Match Sea Power's TextInputCaptureBehavior on focus. Its unconditional
+    // detach would also clear a replacement editor after a host transfer.
+    internal static class EditorCapture
+    {
+        /// <summary>Suspends gameplay key processing while a Sounding field owns keyboard focus.</summary>
+        /// <param name="editor">The newly focused field in the current visual.</param>
+        /// <remarks>Run on the UI thread. Menus without an input handler need no capture.</remarks>
+        internal static void Acquire(TextBox editor)
+        {
+            if (!SeaPower.InputHandler.InstanceExists(false)) return;
+            var input = SeaPower.InputHandler.Instance;
+            input.typingElement = editor;
+            input.typingActive = true;
+        }
+
+        /// <summary>Releases only the field that still owns the game's typing guard.</summary>
+        /// <param name="editor">The field losing focus or leaving its host.</param>
+        /// <remarks>Compare managed identities so teardown never touches a retired native wrapper.</remarks>
+        internal static void Release(TextBox editor)
+        {
+            if (!SeaPower.InputHandler.InstanceExists(false)) return;
+            var input = SeaPower.InputHandler.Instance;
+            if (!ReferenceEquals(input.typingElement, editor)) return;
+            input.typingActive = false;
+            input.typingElement = null;
+        }
+    }
+
+    // Pop-Out checks the focused control immediately after pointer down. A
+    // button taking focus then can return the keyboard to the player before
+    // Noesis sees the release. Keep ordinary release and cancellation behavior.
+    internal struct FloatingEdit
+    {
+        private TextBox? owner;
+        private (Button? Button, TextBox? Field, System.IntPtr Window) press;
+        private int restore;
+        private static readonly ViewCommand[] Actions =
+            { ViewCommand.Arm, ViewCommand.BeginPhase, ViewCommand.EndPhase, ViewCommand.Mark, ViewCommand.Stop };
+
+        internal bool Active => owner != null;
+
+        /// <summary>Defers button focus for capture actions in an active floating editor.</summary>
+        /// <param name="editor">The current text field on this surface.</param>
+        /// <param name="buttons">The mounted controls indexed by command.</param>
+        internal void Begin(TextBox editor, Button?[] buttons)
+        {
+            press = default;
+            owner = editor;
+            for (int i = 0; i < Actions.Length; i++)
+            {
+                var button = buttons[(int)Actions[i]]!;
+                if (!button.Focusable) continue;
+                restore |= 1 << i;
+                button.Focusable = false;
+            }
+        }
+
+        /// <summary>Restores only the controls changed by this editor, ignoring a late blur.</summary>
+        /// <param name="editor">The field losing focus.</param>
+        /// <param name="buttons">The controls on the same surface.</param>
+        internal void End(TextBox editor, Button?[] buttons)
+        {
+            if (!ReferenceEquals(editor, owner)) return;
+            for (int i = 0; i < Actions.Length; i++)
+                if ((restore & (1 << i)) != 0) buttons[(int)Actions[i]]!.Focusable = true;
+            // Sea Power can clear the caret between pointer down and up.
+            // The completed click must still match the original press.
+            owner = null;
+            restore = 0;
+        }
+
+        /// <summary>Remembers the field for this press only, without issuing any command.</summary>
+        /// <param name="button">The capture button under the pointer.</param>
+        /// <param name="window">The current foreground player window, or zero.</param>
+        internal void Press(Button button, System.IntPtr window) =>
+            press = window != System.IntPtr.Zero && owner != null ? (button, owner, window) : default;
+
+        /// <summary>Consumes the press after a real click, even when the window or button changed.</summary>
+        /// <param name="button">The button that received the release.</param>
+        /// <param name="window">The foreground player window at release.</param>
+        /// <returns>The previous editor only if it blurred on this same press.</returns>
+        internal TextBox? Complete(Button button, System.IntPtr window)
+        {
+            var original = press;
+            press = default;
+            return owner == null && ReferenceEquals(original.Button, button) &&
+                window != System.IntPtr.Zero && original.Window == window ? original.Field : null;
+        }
+
+        /// <summary>Limits the floating focus exception to the capture buttons covered by the editor.</summary>
+        internal static bool Handles(ViewCommand action) => System.Array.IndexOf(Actions, action) >= 0;
+
+        /// <summary>Restores changed buttons when the same visual leaves the floating host without a blur.</summary>
+        internal void Detach(Button?[] buttons)
+        {
+            press = default;
+            if (owner != null) End(owner, buttons);
+        }
+    }
+
     internal static class WindowHosts
     {
         /// <summary>Chooses a loaded host or a menu grid on the game thread during a due paint.</summary>

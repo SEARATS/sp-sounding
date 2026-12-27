@@ -27,6 +27,14 @@ namespace Sounding
             return surface != null && Current(surface) == surface && surface.Attached ? surface.Binding : null;
         }
 
+        /// <summary>Checks the original attachment before querying a secondary player window.</summary>
+        /// <param name="source">The binding from the completed button click.</param>
+        /// <param name="action">The queued capture action.</param>
+        /// <returns>Zero for a home, stale, unsupported, or background click.</returns>
+        internal IntPtr FloatingFocus(object? source, ViewCommand action) =>
+            source != null && FloatingEdit.Handles(action) && source == Source(action)
+                ? panel!.FloatingFocus : IntPtr.Zero;
+
         /// <summary>Rejects clicks from another attachment, page, prompt, or edited record before dispatch.</summary>
         internal bool Accepts(object? source, ViewCommand action, CapturePanel model, CaptureSession session)
         {

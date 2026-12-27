@@ -14,6 +14,41 @@ namespace Sounding
 {
     internal static class Desktop
     {
+        /// <summary>Reads the window with keyboard focus on the caller's input queue.</summary>
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetFocus();
+
+        /// <summary>Reads the current foreground window without requesting activation.</summary>
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        /// <summary>Identifies the process that owns a focused window.</summary>
+        /// <param name="window">The current keyboard target.</param>
+        /// <param name="process">The owning process ID on success.</param>
+        /// <returns>The creating thread ID, or zero on failure.</returns>
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+
+        /// <summary>Reads the current Windows player process ID.</summary>
+        [DllImport("kernel32.dll")]
+        private static extern uint GetCurrentProcessId();
+
+        /// <summary>Checks foreground ownership for a click on a transferred panel.</summary>
+        /// <returns>The focused foreground player window, or zero if ownership cannot be established.</returns>
+        /// <remarks>Called on the UI thread only at a click and its dispatch. Never changes focus.</remarks>
+        internal static IntPtr PlayerFocus()
+        {
+            try
+            {
+                var window = GetFocus();
+                return window != IntPtr.Zero && window == GetForegroundWindow() &&
+                    GetWindowThreadProcessId(window, out var process) != 0 && process == GetCurrentProcessId()
+                    ? window : IntPtr.Zero;
+            }
+            catch (DllNotFoundException) { return IntPtr.Zero; }
+            catch (EntryPointNotFoundException) { return IntPtr.Zero; }
+        }
+
         // The Windows player under Proton also exposes its desktop via user32.
         /// <summary>Reads a Windows desktop metric through the player's user32 interface.</summary>
         [DllImport("user32.dll")]
