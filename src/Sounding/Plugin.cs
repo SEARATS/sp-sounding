@@ -10,6 +10,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Threading.Tasks;
 using BepInEx;
 using BepInEx.Bootstrap;
@@ -279,6 +280,14 @@ namespace Sounding
 
         /// <summary>Gives the heartbeat its fallback edge if the player loop missed this frame.</summary>
         private void Update() => heartbeat?.Update();
+
+        /// <summary>Identifies the recorder callbacks that can seal a trace from inside their own invocation.</summary>
+        /// <param name="target">A selected method from the loaded catalog.</param>
+        /// <returns>True for this plugin's fallback heartbeat or control dispatcher.</returns>
+        /// <remarks>Normal Stop runs in LateUpdate. A fallback heartbeat in Update can reach a timed cutoff.
+        /// Both remain discoverable so the recording can explain why their costs are missing.</remarks>
+        internal static bool OwnsCutoff(MethodInfo target) =>
+            target.DeclaringType == typeof(Plugin) && (target.Name == nameof(Update) || target.Name == nameof(LateUpdate));
 
         /// <summary>Checks a single focused chord and suppresses repeats, conflicts, and input during editing.</summary>
         private bool ReadShortcut(out ViewCommand command)

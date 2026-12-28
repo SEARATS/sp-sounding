@@ -69,6 +69,8 @@ The selection survives hiding, reopening, and transfer to Pop-Out. You can inspe
 
 Enable [broad discovery](../building.md#check-broad-discovery) or a [focused preset](../building.md#check-a-focused-next-run-preset) before arming manually. Open **Mods** during the recording or after Stop. A baseline capture has no method timings.
 
+Starting with development build 0.3.20.3, Sounding can report up to two failed probes on itself with the reason `RecorderBoundary` in `ranking.json`. These callbacks can stop recording. Their time remains unmeasured. Check other failures and any incomplete-trace warning separately.
+
 1. Choose the interval in **Phases**. **Mods** uses the same Inclusive or Exclusive choice. Choose **Selected frame** to inspect one retained frame and **All frames** to return to the interval.
 2. Start with **Main thread**. The first sort shows measured self time in milliseconds per complete covered frame. For example, 12 ms spread over four covered frames gives 3 ms/frame, even if all the work ran in one frame. Its worst frame cost is then 12 ms. Switch the sort to compare calls or worst frame instead. The thread button cycles through measured worker lanes independently.
 3. Check **eligible**, **instrumented**, and **observed** together. These count discovered bodies, successful probes, and distinct bodies entered in this window. A lower bound means discovery was incomplete. A probe can be installed and record zero calls. An unselected or failed method supplies no timing evidence.

@@ -94,6 +94,13 @@ namespace Sounding
             {
                 if (!seen.Add(target)) continue;
                 yield return installed.Count + failed.Count;
+                // At cutoff this probe would still be open on the sealing thread. Keep the
+                // attempted key in coverage and leave real open calls subject to truncation.
+                if (Plugin.OwnsCutoff(target))
+                {
+                    failed.Add(target, "RecorderBoundary");
+                    continue;
+                }
                 var hook = ProbeHook.Create(installed.Count);
                 hook.Counts.Closed = true;
                 hook.Counts.Slot = installed.Count;

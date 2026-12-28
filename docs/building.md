@@ -734,6 +734,8 @@ dotnet run --project tests/Sounding.Tests -c Release --no-build -- --broad-disco
 
 Expect identical one-per-mod rounds across 100 shuffled catalogs and budgets of 0, 2, 6, and 256. At the cap, the fixture presents 257 eligible bodies. It attempts 256 installations, records one budget exclusion and one install failure, retains two observed bodies including a truncated entry, and reports 253 installed bodies with zero observed calls. Verify that mods with zero eligible bodies remain present, a later catalog revision leaves the arm-time report intact, an empty pass skips calibration, and cancellation and re-arm release all hooks.
 
+For #52, check that both immediate and incremental installation report `RecorderBoundary` for Sounding’s own `Update` and `LateUpdate` when selected. Expect only calibration and the same-named peer to receive wrappers in this fixture. Stop must retain the peer’s complete call with no truncation. The earlier test with a real open call must still report truncation.
+
 The development option is `[Recording] BroadDiscovery = true` in `BepInEx/config/dev.sewerlabs.sounding.cfg`. Restart, then use manual Arm from the panel or shortcut. After Stop or a completed Freeze, look for `Sounding broad discovery` in `BepInEx/LogOutput.log`. Rows include mods with no probes and label an incomplete catalog's eligible counts as lower bounds. The setting defaults to false. External Control continues to use its existing recording options. Coverage is in memory and the log for 3.3a. The [3.4a fixture](#check-mod-ranking) checks per-window ranking and exported evidence.
 
 ## Check mod ranking

@@ -17,6 +17,11 @@ internal static class BroadDiscoveryFixture
     private sealed class FirstMod { }
     private sealed class SecondMod { }
     private sealed class ThirdMod { }
+    private sealed class Peer
+    {
+        /// <summary>Shares the control callback's name to catch an overbroad exclusion.</summary>
+        public void LateUpdate() { }
+    }
 
     /// <summary>Builds real definition keys without invoking the game or loading a disk image.</summary>
     internal static MethodInfo[] Definitions(int count)
@@ -77,6 +82,47 @@ internal static class BroadDiscoveryFixture
         Console.WriteLine("PASS broad round order [3,0,5,6,4,1,7,2] across 100 shuffles and four budgets");
         Capture(entries, registered);
         Interactive(first);
+        CutoffCoverage();
+    }
+
+    /// <summary>Checks both arm paths against the recorder's real boundary methods and a same-named peer.</summary>
+    private static void CutoffCoverage()
+    {
+        var host = new CatalogEntry(typeof(Plugin), [("dev.sewerlabs.sounding", "BepInEx instance", true)], null);
+        var peer = new CatalogEntry(typeof(Peer), [("peer", "BepInEx instance", true)], null);
+        var update = typeof(Plugin).GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var late = typeof(Plugin).GetMethod("LateUpdate", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var other = typeof(Peer).GetMethod(nameof(Peer.LateUpdate))!;
+        var catalog = new MethodCatalog([host, peer], ["dev.sewerlabs.sounding", "peer"],
+            [Body(update, host, OwnershipBasis.EntryType), Body(late, host, OwnershipBasis.EntryType),
+             Body(other, peer, OwnershipBasis.EntryType)], false, 0, 0, 1);
+
+        using var session = new CaptureSession(new SessionClock()) { ManualBroadDiscovery = true };
+        session.PublishMethods(catalog);
+        foreach (bool incremental in new[] { false, true })
+        {
+            int before = Harmony.Installs;
+            session.StartManual(ProbeFixture.Empty, incremental);
+            while (session.ProbeWork) session.PollProbes();
+            Check(Harmony.Installs == before + 2 && Harmony.Wrappers.Keys.SequenceEqual([other]),
+                "Expected only calibration and the peer. A cutoff callback could seal its own probe.");
+            var wrapper = Harmony.Wrappers[other];
+            wrapper.Enter(out var call);
+            wrapper.Exit(ref call, null);
+            Check(session.Stop(), "Manual cutoff failed.");
+            while (session.ProbeWork) session.PollProbes();
+            var coverage = session.Frozen!.BroadCoverage!.Rows;
+            var boundaries = coverage.Single(row => row.Guid == "dev.sewerlabs.sounding");
+            var evidence = session.RankingEvidence!;
+            Check(boundaries.Eligible == 2 && boundaries.Failed == 2 && boundaries.BudgetExcluded == 0 &&
+                boundaries.Selected.All(item => item.Failure == "RecorderBoundary" && !item.Observed) &&
+                coverage.Single(row => row.Guid == "peer").Observed == 1 &&
+                evidence.Revisions.Single().Methods.Count(method => method.Failure == "RecorderBoundary") == 2 &&
+                evidence.Read().Count() == 1 && evidence.Loss == DetailLoss.None && !evidence.Incomplete(),
+                "Lost the reason for an unavailable callback or withheld complete peer evidence.");
+            Check(Harmony.Wrappers.Count == 0 && session.Discard(session.CaptureId!.Value), "Cutoff cleanup failed.");
+        }
+        Console.WriteLine("PASS two recorder boundaries reported, same-named peer timed, and no artificial truncation");
     }
 
     /// <summary>Drives manual preparation and release over simulated player updates, including unload and retry.</summary>
