@@ -219,7 +219,7 @@ The issue checklists start from [the merge of #148](https://github.com/SEARATS/s
 - **3.3.1b · Apply the selected styling** [#117](https://github.com/SEARATS/sp-sounding/issues/117). Bundle the unchanged DLL, update staging and tests, and migrate existing views. Align typography, colors, borders, spacing, hierarchy, buttons, tabs, tables, inputs, and tooltips across existing views. Preserve graphs, capture state, shortcuts, placement, and transfer. Compare before and after on the same workload. *Offline and retail.* [§162](design/later-milestones.md#162--phase-331--align-sounding-with-sea-powers-native-ui)
 - **3.3.1c · Verify the integrated UI** [#118](https://github.com/SEARATS/sp-sounding/issues/118). Verify appearance, legibility, placement, focus, input, click-through, transfer, recovery, and four shared refreshes per second. Keep Sounding and Keel present for all four UI configurations on both platforms. Record versions and limitations for #64. *Retail rig.* [§162](design/later-milestones.md#162--phase-331--align-sounding-with-sea-powers-native-ui)
 
-Complete 3.3.1a → 3.3.1a.1 → 3.3.1b → 3.3.1c in order. Repeat the preview checks after migration, across the UI matrix, and on the #52 build. Preserve the Keel minimum and specialized visualizations. Use the selected approach for subsequent views.
+Complete 3.3.1a → 3.3.1a.1 → 3.3.1b → 3.3.1c in order. Use the integrated checks from #117 and #118, then apply the [targeted #52 checks](verification/recording-checks.md#measuring-the-preview-ui) to the investigation workflow. Preserve the Keel minimum and specialized visualizations. Use the selected approach for subsequent views.
 
 ### 3.4 · Deliver ranking, drill-down, and hitch attribution
 
