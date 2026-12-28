@@ -11,6 +11,7 @@
 - [165 · Task 3.2d — Investigate bounded-memory approximate percentiles](#165--task-32d--investigate-bounded-memory-approximate-percentiles) · [#115](https://github.com/SEARATS/sp-sounding/issues/115)
 - [166 · Task 3.4c — I/O qualification at maximum instrumentation](#166--task-34c--io-qualification-at-maximum-instrumentation) · [#44](https://github.com/SEARATS/sp-sounding/issues/44) · [#48](https://github.com/SEARATS/sp-sounding/issues/48) · [#52](https://github.com/SEARATS/sp-sounding/issues/52)
 - [167 · Method and caller analysis](#167--method-and-caller-analysis) · [3.4](https://github.com/SEARATS/sp-sounding/issues/49) · [4.2g](https://github.com/SEARATS/sp-sounding/issues/188) · [4.3d](https://github.com/SEARATS/sp-sounding/issues/189)
+- [Performance views and design approval](#performance-views-and-design-approval) · [#225](https://github.com/SEARATS/sp-sounding/issues/225)
 
 ## 161 · Keel as the only required mod dependency
 
@@ -249,3 +250,18 @@ Pick each contributor’s highest positive self total by method, breaking ties b
 [4.2g](https://github.com/SEARATS/sp-sounding/issues/188) compares methods, directed edges, and ordered paths across matched runs. Compare thread roles, phase scope, metric definition, units, coverage, and retained population. Match every endpoint by effective key for identical binaries. Label a unique GUID and signature match across builds. Withhold ambiguous or incompatible deltas. Compare cost per call and frequency independently. If the hot path changes, show both paths. Inspect individual invocations within their own capture only. Preserve the same decisions in the shared summary and in both reading directions.
 
 [4.3d](https://github.com/SEARATS/sp-sounding/issues/189) combines the independent timing oracle with [overhead](https://github.com/SEARATS/sp-sounding/issues/63) and [UI](https://github.com/SEARATS/sp-sounding/issues/64) evidence. Verify the candidate on Windows and Ubuntu/Proton with neither optional UI mod, Alternative Game Interface only, Pop-Out only, and both. Carry exact-build evidence forward, repeat affected checks, and link results and gaps before [4.3c](https://github.com/SEARATS/sp-sounding/issues/65).
+
+## Performance views and design approval
+
+[Phase 3.5](../implementation-plan.md#35--rework-the-interface-and-visualize-mod-and-caller-performance) extends the [measured analysis](#167--method-and-caller-analysis). The [ModProfiler example](https://github.com/maschine34675/ModProfiler/blob/main/assets/preview.png) illustrates expandable rows, comparable numeric columns, and compact trends. Sounding must distinguish a method belonging to a mod from a measured edge between two methods. A method called from several places can have different costs under each caller.
+
+### Review before implementation
+
+In [#221](https://github.com/SEARATS/sp-sounding/issues/221) and [#222](https://github.com/SEARATS/sp-sounding/issues/222), record the affected view, user action, state, mockup revision, and Luke’s decision. Use representative values with long names, deep paths, sparse data, and partial coverage. Demonstrate focus, keyboard movement, and recovery as appropriate. Label mockups as proposals. Keep private captures and sealed results out of them. Revisit any change with Luke, including changes to shared components. Build only the approved revisions. Check actual screens against the same references in [#223](https://github.com/SEARATS/sp-sounding/issues/223), [#226](https://github.com/SEARATS/sp-sounding/issues/226), and [#227](https://github.com/SEARATS/sp-sounding/issues/227).
+
+### Read a timing comparison
+
+- Use aligned, sortable measurements with explicit units and visible scope. Let users expand an owner into methods and inspect measured callers and callees without losing their frame, thread, or phase. Keep identity and the primary comparison visible. Move secondary details into labeled groups.
+- Distinguish cost per covered frame, worst frame, calls per frame, complete-call cost, total time, and share of frame time. Label inclusive and observed self time. Keep covered zero-call frames in the frame denominator. Use valid complete calls for call distributions. Derive frame share only from compatible measured work and elapsed time in the same scope. Keep overlapping totals and worker lanes separate.
+- Provide per-mod and per-caller trends. Identify the plotted measure, interval, scale, and missing coverage. Preserve spikes and break at gaps or incompatible boundaries. Show a single observation as such. Keep numeric values readable without relying on color. Preserve bounded history and refresh behavior. Check the plotted values against the selected recording and explain unsupported history in older captures.
+- Use targeted checks of affected behavior and rendering cost. Keep prior [UI evidence](#162--phase-331--align-sounding-with-sea-powers-native-ui) and limitations on their measured builds. The separate overhead task [#63](https://github.com/SEARATS/sp-sounding/issues/63) retains its scope.

@@ -1,10 +1,10 @@
 # Illustrated PDF guides
 
-**The first preview has a [private investigation](#regenerate-the-private-investigation).** The first-time reader checks and the three v1.0.0 editions remain open. Keep the four [Markdown guides](../../README.md#start-here) useful online. Generate a PDF edition of each from the same instructions. Match every edition to the build pictured and the commands it runs. [Preview schedule](../preview-schedule.md) · [Build sequence](../implementation-plan.md) · [Acceptance checks](../verification/planned-tests.md#illustrated-pdf-guides)
+**The [private investigation](#regenerate-the-private-investigation) is historical.** The owner rejected the pictured UI. The replacement guide needs a new build and fresh captures. The first-time reader checks and the three v1.0.0 editions remain open. Keep the four [Markdown guides](../../README.md#start-here) useful online. Generate a PDF edition of each from the same instructions. Match every edition to the build pictured and the commands it runs. [Preview schedule](../preview-schedule.md) · [Build sequence](../implementation-plan.md) · [Acceptance checks](../verification/planned-tests.md#illustrated-pdf-guides)
 
 | Edition and source | Reader’s goal | What to illustrate | Worked examples |
 |---|---|---|---|
-| [First preview](preview.md) · [#126](https://github.com/SEARATS/sp-sounding/issues/126) | Reproduce a slowdown and send useful evidence | Aim for 12–16 screenshots, from installation to a focused trace and reopened frame. | Find an unknown suspect, repeat with focused probes, and recover from a failed save. |
+| [First preview](preview.md) · [#126](https://github.com/SEARATS/sp-sounding/issues/126) | Reproduce a slowdown and send useful evidence | Aim for 12–16 screenshots, from the overlay to a focused trace and reopened frame. | Find an unknown suspect, repeat with focused probes, and recover from a failed save. |
 | [Player quick start](quick-start.md) · [#128](https://github.com/SEARATS/sp-sounding/issues/128) | Make a first recording in one sitting | Aim for 8–12 screenshots with one clear action per figure. | Catch a hitch automatically, then record a longer session and save it safely. |
 | [Complete user guide](user-guide.md) · [#129](https://github.com/SEARATS/sp-sounding/issues/129) | Choose the right view, setting, or command and interpret the results | Aim for 30 or more screenshots covering every shipped tab, key dialogs, graphs, and recovery states. | Follow at least one investigation per major workflow and show a runnable example for each of the 20 commands. |
 | [Developer and integrator guide](integrators.md) · [#130](https://github.com/SEARATS/sp-sounding/issues/130) | Drive a recording from another tool and use the data | Aim for 8–12 screenshots of the running integration, recorded state, imported data, and diagnostics. | Script a timed capture, build a .NET consumer, recover a lost reply, and import a recording into a third-party tool. |
@@ -13,7 +13,7 @@ These counts guide planning. Choose images that answer a question. A second pict
 
 ## First preview
 
-[Phase 3.5](https://github.com/SEARATS/sp-sounding/issues/123) starts when [#52](https://github.com/SEARATS/sp-sounding/issues/52) supplies the tested build, its attribution example, and its limitations. Qualify the PDF before offering a preview. The release owner decides separately whether to invite testers.
+[Phase 3.6](https://github.com/SEARATS/sp-sounding/issues/123) retains the completed layout proof and the investigation scenario from [#52](https://github.com/SEARATS/sp-sounding/issues/52). Resume [#126](https://github.com/SEARATS/sp-sounding/issues/126) after the [UI rework](https://github.com/SEARATS/sp-sounding/issues/225). Confirm the exact build and obtain fresh permission before capture on Windows and Ubuntu/Proton. The original clearance covers only private guide captures of 0.3.20.3. Follow the [approval rules](../../AGENTS.md#phase-35-and-36-approvals). Invitations remain a separate decision.
 
 1. **Check the shared layout** in [#125](https://github.com/SEARATS/sp-sounding/issues/125). [Regenerate the five-page proof](#regenerate-the-layout-proof) with a full view, enlarged detail, numbered callouts, a graph, a multi-page table, and copyable commands.
 2. **Follow one investigation** in [#126](https://github.com/SEARATS/sp-sounding/issues/126). Use the same scenario, mod versions, camera, and workload for the broad and focused runs. Label each run and its own capture, segment, and frame. Keep the answer out of the opening walkthrough so readers can try finding the suspect.
@@ -23,14 +23,13 @@ These counts guide planning. Choose images that answer a question. A second pict
 
 | Scene | Pair the picture with an action and an observable result |
 |---|---|
-| Install and launch | Show the supplied folder and successful Keel report. Show the Steam library location on Windows and under Proton when they differ. |
 | Place the overlay | Show the panel command, unlocked handles, and locked graph beside the mission. Point out the recording indicator, reference line, and a real spike. |
 | Record the event | Show the continuous mode and discovery preset, a named phase, a bookmark, and the transition to Frozen. Make the capture reference readable. |
-| Find a lead | Show the chosen interval, slowest retained frame, measured mod ranking, and eligible, instrumented, and observed counts. Mark any unexplained time. |
+| Find a lead | Show the chosen interval, slowest retained frame, expandable mod ranking, per-mod and per-caller trends, and eligible, instrumented, and observed counts. Mark any unexplained time. |
 | Check the lead | Show the saved focused selection, a fresh run, and the method detail. Locate thread, calls, inclusive time, observed self time, and worst call. |
 | Trace the call | Expand a cross-mod path, switch between callers and callees, and follow the hot path to one invocation. Explain the valid sample count, a percentile, and an instrumentation gap. |
 | Save and reopen | Show successful publication, the same frame and retained call in the reopened result, and what changes after Finish. Include a separate failed export and retry with the original recording still present. |
-| Report and roll back | Provide a filled-in, sanitized feedback example, limitations, and instructions to preserve recordings while restoring the previous install. |
+| Report and roll back | Explain how measurement can distort timing. Provide a filled-in, sanitized feedback example, limitations, and instructions to preserve recordings while restoring the previous install. |
 
 **Example of a timing explanation.** A measured parent takes 8 ms, including a 3 ms child. Its observed self time is 5 ms. Show which row is the parent, where to find the child, and why adding 8 and 3 would double-count work. These are illustrative numbers. Use the actual values from the pictured run in the published walkthrough. State whether missing probes could change the interpretation.
 
@@ -58,7 +57,7 @@ Run this command from the repository root.
 python docs/guides/pdf/proof.py
 ```
 
-The [generator](pdf/proof.py) prints the checked filename and SHA-256. Expect `artifacts/guide-proofs/Sounding-Preview-0.3.20.3-proof.pdf`. Compare two clean runs with the [recorded digest](../verification/milestone-3.md#35a--offline-pdf-layout). Keep proofs and review renders under ignored `artifacts/`, outside the Workshop package.
+The [generator](pdf/proof.py) prints the checked filename and SHA-256. Expect `artifacts/guide-proofs/Sounding-Preview-0.3.20.3-proof.pdf`. Compare two clean runs with the [recorded digest](../verification/milestone-3.md#36a--offline-pdf-layout). Keep proofs and review renders under ignored `artifacts/`, outside the Workshop package.
 
 | Page | Source and review |
 |---|---|
@@ -73,30 +72,32 @@ The [offline checks](pdf/review.py) reopen the generated bytes before writing th
 
 ### Regenerate the private investigation
 
-[Task #126](https://github.com/SEARATS/sp-sounding/issues/126) uses the [shared layout](pdf/layout.py) and [preview quick start](preview.md) to follow a hitch across two recordings. The [verification record](../verification/milestone-3.md#35b--illustrated-investigation) pins the generator, build, PDF, scope, and limitations. The guide is for internal review only. Its creation gives no permission to distribute the package or PDF.
+[Task #126](https://github.com/SEARATS/sp-sounding/issues/126) uses the [shared layout](pdf/layout.py) and [preview quick start](preview.md) to follow a hitch across two recordings. The [verification record](../verification/milestone-3.md#36b--illustrated-investigation) pins the generator, build, PDF, scope, and limitations. The guide is for internal review only. Its creation gives no permission to distribute the package or PDF.
 
-Use the [proof environment](#regenerate-the-layout-proof) and the retained, reviewed `artifacts/task-126/inputs/` folder. This private folder contains `edition.json`, the illustrated Markdown, and 28 sanitized PNGs. Keep the raw images and recordings separate. A public checkout alone cannot generate the investigation. Do not substitute the proof, the sealed assignment, or earlier diagnostics.
+Use the [proof environment](#regenerate-the-layout-proof) and the retained, reviewed `artifacts/task-126/revision-2/inputs/` folder. This private folder contains `edition.json`, the illustrated Markdown, and 25 sanitized PNGs. Keep the raw images and recordings separate. A public checkout alone cannot generate the investigation. Do not substitute the proof, the sealed assignment, or earlier diagnostics.
 
 ```text
 python docs/guides/pdf/investigation.py
 ```
 
-The [generator](pdf/investigation.py) checks the manifest digest, both Markdown sources, the shared instructions, the command list, and each image before accepting the edition. The cover identifies the package source and quick-start revision. The manifest pins the private text and figures and supplies the quick-start commit time for reproducible PDF dates. The generator reopens the bytes, compares complete embedded images with their reviewed inputs, and checks fonts, captions, reading order, commands, page references, links, and bookmarks. Expect `artifacts/task-126/Sounding-Preview-0.3.20.3-investigation.pdf` and its SHA-256. Leave the package and proof directories alone.
+The [generator](pdf/investigation.py) checks the manifest digest, both Markdown sources, the shared instructions, the command list, and each image before accepting the edition. The cover identifies the package source and quick-start revision. The manifest pins the private text and figures and supplies the quick-start commit time for reproducible PDF dates. The generator reopens the bytes, compares complete embedded images with their reviewed inputs, and checks fonts, captions, reading order, commands, page references, links, and bookmarks. Expect `artifacts/task-126/revision-2/Sounding-Preview-0.3.20.3-investigation-r2.pdf` and its SHA-256. Leave the package and proof directories alone.
 
 | Pages | What to check |
 |---|---|
-| 1–3 | Follow the contents and verify the six files, version detail, and Ubuntu menu status. The Windows detail omits the hash line. Compare actual file hashes with the build record. |
-| 4–7 | Place the overlay, arm manually, mark the interval, and distinguish the bookmark from the slowest frame. Stop here to record a prediction. |
-| 8–11 | Compare the ranking with coverage, follow both directions across owners, and account for three complete calls. Check the parent, the costliest branch, and the inspected child. |
-| 12–13 | Check failure, the retained recording, successful retry, and Idle. The path is masked. Validate the final and reopen the selection with the [separate development reader](../building.md#check-a-selected-hitch) before Finish. |
-| 14–16 | Save a batch and restart. Match the new recording to its own focused method and reopened root. Explain the effect of omitting child probes. |
-| 17–18 | Check platform limits, a filled report, data preservation, and rollback. The [first-time walkthroughs in #127](https://github.com/SEARATS/sp-sounding/issues/127) remain separate. |
+| 1 | Follow each contents link. Count the cover as page 1. Check the first numbered footer against physical page 2. |
+| 2–5 | Place the overlay, arm manually, mark the interval, and distinguish the bookmark from the slowest frame. Stop here to record a prediction. |
+| 6–9 | Compare the ranking with coverage, follow both directions across owners, and account for three complete calls. Check the parent, the costliest branch, and the inspected child. |
+| 10–11 | Check failure, the retained recording, successful retry, and Idle. The path is masked. Validate the final and reopen the selection with the [separate development reader](../building.md#check-a-selected-hitch) before Finish. |
+| 12–14 | Save a batch and restart. Match the new recording to its own focused method and reopened root. Explain the effect of omitting child probes. |
+| 15–16 | Check measurement overhead, platform limits, a filled report, data preservation, and rollback. The [first-time walkthroughs in #127](https://github.com/SEARATS/sp-sounding/issues/127) remain separate. |
 
-The 28 figures include enlarged details and short state sequences so readers can distinguish changes such as a failed write, a locked destination, and a successful retry. To review a change, repeat the [page checks](#generate-and-inspect) on the matching edition. Never replace a reviewed digest simply to pass a failed check.
+The 25 figures include enlarged details and short state sequences so readers can distinguish changes such as a failed write, a locked destination, and a successful retry. To review a change, repeat the [page checks](#generate-and-inspect) on the matching edition. Never replace a reviewed digest simply to pass a failed check.
 
 ### Shared page design
 
 Give all four editions the same typography, figure numbering, and navigation. Show the exact version on the cover and in the running footer. Mark the early-access edition **Preview** in both places. Use a clear distinction between an action, the result to check, and advice for recovery.
+
+Count the cover as page 1. On subsequent pages, use a single footer with one physical page number, starting at **Page 2**. Use the contents on the cover and bookmarks for navigation. Number yellow callouts consecutively across all figures in one demonstrated task. Restart at 1 only for a new task. Pair every callout with its numbered instruction.
 
 For a typical walkthrough, start with the question the reader is trying to answer. Place the numbered steps alongside one large, annotated image. Enlarge the important detail, such as the selected method’s self time. Close with the expected result and a short explanation of what to try if the reader sees something different. Keep the figure, caption, and related steps together. Use a full-width layout for code and dense screens.
 
