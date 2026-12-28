@@ -141,9 +141,11 @@ class Guide:
         self.pdf.circle(x, HEIGHT - y, 10, fill=1, stroke=0)
         self.text(x, y + 3.5, str(number), 10, BOLD, align="center")
 
-    def screenshot(self, image, top, markers):
-        """Fit a full view and put callouts beside the specified source pixel rows."""
-        x, width = LEFT + 35, SPAN - 45
+    def screenshot(self, image, top, markers, *, width=SPAN - 45):
+        """Center the view in the figure column and mark the specified source pixel rows."""
+        if not 0 < width <= SPAN - 45:
+            raise ValueError("Screenshot outside figure column")
+        x = LEFT + 35 + (SPAN - 45 - width) / 2
         w, h = image.getSize()
         scale = width / w
         self.box(x - 10, top - 10, width + 20, h * scale + 20, INK)
