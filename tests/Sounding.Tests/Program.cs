@@ -54,7 +54,7 @@ if (args is ["--sample-inspection", var sample])
 }
 if (args.Length != 1 && args is not ["--review", _, ..] && args is not ["--validate", _] && args is not ["--validate", _, "--strict"] && args is not ["--open", _] && args is not ["--sample-zip", _] && args is not ["--list", _] && args is not ["--sample", _] && args is not ["--recover", _])
 {
-    Console.Error.WriteLine("Usage: Sounding.Tests <Workshop package directory> | --zip | --sample-inspection <root> | --sample-zip <root> | --list <session> | --final | --validate <final> [--strict] | --recovery | --recover <checkpoint or numbered final> | --checkpoints | --annotations | --phase-review | --review <recording> [actions] | --investigation | --phase-files | --phase-statistics | --percentiles | --phases | --continuous | --commands | --replay | --housekeeping | --control | --identity | --timeline | --history | --probes | --broad-discovery | --capture-lifecycle | --heartbeat | --mission | --counters | --statistics | --writer | --reopen | --open <capture> | --sample <root> | --capacity <tiny-volume> <retry-root> | --views | --panel | --gpu-clock");
+    Console.Error.WriteLine("Usage: Sounding.Tests <Workshop package directory> | --zip | --sample-inspection <root> | --sample-zip <root> | --list <session> | --final | --validate <final> [--strict] | --recovery | --recover <checkpoint or numbered final> | --checkpoints | --annotations | --phase-review | --review <recording> [actions] | --investigation | --phase-files | --phase-statistics | --percentiles | --phases | --continuous | --commands | --replay | --housekeeping | --control | --identity | --timeline | --history | --probes | --broad-discovery | --investigate-hitch | --saturated-trace | --capture-lifecycle | --heartbeat | --mission | --counters | --statistics | --writer | --reopen | --open <capture> | --sample <root> | --capacity <tiny-volume> <retry-root> | --views | --panel | --gpu-clock");
     return 2;
 }
 
@@ -326,6 +326,18 @@ try
         return 0;
     }
 
+    if (args[0] == "--saturated-trace")
+    {
+        SaturatedTraceFixture.Run();
+        return 0;
+    }
+
+    if (args[0] == "--investigate-hitch")
+    {
+        InvestigationHitchFixture.Run();
+        return 0;
+    }
+
     if (args[0] == "--hitch")
     {
         HitchFixture.Run();
@@ -383,6 +395,8 @@ try
     CallTreeFixture.Run();
     HotPathFixture.Run();
     HitchFixture.Run();
+    InvestigationHitchFixture.Run();
+    SaturatedTraceFixture.Run();
     BroadDiscoveryFixture.Run();
     BroadDiscoveryFixture.RunFocused();
     BroadDiscoveryFixture.RunBatches();

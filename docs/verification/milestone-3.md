@@ -373,7 +373,7 @@ The original host input driver and Unity reported different hold durations. Two 
 - **Pop-Out alone.** Keep Sounding in the game window. Ordinary floating transfer and the secondary indicator X remain restricted. A diagnostic transfer and dismissal succeeded once. The original stall and ineffective X remain unexplained. Combined results cannot qualify either operation here.
 - **AGI and Pop-Out together.** A first click in a floating field can lose focus. Click the game, click the field again, and verify the caret before typing. After Stop, the first Export press can return the keyboard to the game without issuing a command. Check status. Click again only while Frozen and unsaved, with Export enabled and no write in progress. Both limitations were accepted. See [troubleshooting](../guides/user-guide.md#troubleshooting).
 
-[The preview check in #52](https://github.com/SEARATS/sp-sounding/issues/52) remains separate and **uncleared**. It must recheck both [preview contingencies](../design/later-milestones.md#preview-decision-for-bundled-controls) on its own package before the guide walkthrough. [#64](https://github.com/SEARATS/sp-sounding/issues/64) retains the full retail matrix for every shipped view. No sampling concession, refresh tolerance, timing exception, or distribution approval carries forward.
+[The preview check in #52](https://github.com/SEARATS/sp-sounding/issues/52) was outside this result. See the [subsequent assessment](#34c--blind-investigation-and-maximum-instrumentation) of both [preview contingencies](../design/later-milestones.md#preview-decision-for-bundled-controls) on the tested packages. [#64](https://github.com/SEARATS/sp-sounding/issues/64) retains the full retail matrix for every shipped view. No sampling concession, refresh tolerance, timing exception, or distribution approval carries forward.
 
 ### Coverage by operation and build
 
@@ -904,7 +904,7 @@ A separate test plugin used real Harmony hooks and a controlled 1 kHz session cl
 | Proton · phases | 0.000155078125 | `924ed65a3007fa6ca0556aba8ccf37238017894189a7b813bd65c78ad847de99` |
 | Proton · loss | 0.00018984375 | `8667214a6ce4826ed747f52a8cf8dae21fd500825170c35c9f1f93a9895da949` |
 
-**Cost and limits.** Relative to 0.3.15.2, explicit arm added 32 managed bytes to 18,955,296. Both runs allocated zero in 10,000 warmed callback pairs and 4,117,168 reducing 11,000 entries. Ranking alone over 10,000 entries took 1.703 ms and 9,512 bytes previously and 1.679 ms and 9,552 bytes here. The hidden tab ran zero reductions. With method distributions, the 10,000-call fixture took 3.087 ms and 15,856 warm bytes. At 262,144 retained calls after wrap, the focused and suite observations took 81.941 and 50.853 ms with 16,240 warm bytes. These calling-thread allocations exclude reused buffers. A full refresh can stall the UI. [#189](https://github.com/SEARATS/sp-sounding/issues/189) retains large-history qualification with #63 and #64. The controlled tests measure calculation accuracy. Physical input, presentation, mission pacing, blind investigation, and maximum-instrumentation writes remain outside this result. [#52](https://github.com/SEARATS/sp-sounding/issues/52) remains uncleared.
+**Cost and limits.** Relative to 0.3.15.2, explicit arm added 32 managed bytes to 18,955,296. Both runs allocated zero in 10,000 warmed callback pairs and 4,117,168 reducing 11,000 entries. Ranking alone over 10,000 entries took 1.703 ms and 9,512 bytes previously and 1.679 ms and 9,552 bytes here. The hidden tab ran zero reductions. With method distributions, the 10,000-call fixture took 3.087 ms and 15,856 warm bytes. At 262,144 retained calls after wrap, the focused and suite observations took 81.941 and 50.853 ms with 16,240 warm bytes. These calling-thread allocations exclude reused buffers. A full refresh can stall the UI. [#189](https://github.com/SEARATS/sp-sounding/issues/189) retains large-history qualification with #63 and #64. The controlled tests measure calculation accuracy. Physical input, presentation, mission pacing, blind investigation, and maximum-instrumentation writes remain outside this result. See the [separate #52 results](#34c--blind-investigation-and-maximum-instrumentation).
 
 ## 3.4f · Measured call paths
 
@@ -942,7 +942,7 @@ A separate diagnostic drove the panel model at the menu with five real Harmony p
 
 **Cost and limits.** The index is built on demand outside callbacks. The hidden tab ran zero reductions, and unchanged frozen review reused its tree. Relative to 0.3.16.1, explicit arm stayed at 18,955,296 managed bytes, 10,000 warmed callback pairs at zero, and reduction of 11,000 entries at 4,117,168. Ranking alone over 10,000 entries went from 9,552 to 9,560 bytes. One path across 10,000 entries took 3.325 ms and 15,840 warm bytes in the focused check including ranking. Building just the index for 10,100 distinct nodes took 9.522 ms and 2,717,464 bytes. These calling-thread allocation counts exclude reused buffers.
 
-One suite run took 131.177 ms for a wrapped Methods page. In 19 alternating Release pairs with `--method-statistics`, median times for 0.3.16.1 and 0.3.17.1 were 3.005 and 2.861 ms at 10,000 calls and 85.247 and 85.069 ms at 262,144 retained calls. The candidate added 520 warm bytes at both sizes and was slower in 8 of 19 full-history pairs. Large refreshes can still stall the UI. [#189](https://github.com/SEARATS/sp-sounding/issues/189) retains distinct-path scaling and peak memory checks with #63 and #64. Physical input, presentation, mission pacing, and saturated writes were outside the controlled comparison. [#52](https://github.com/SEARATS/sp-sounding/issues/52) remains uncleared.
+One suite run took 131.177 ms for a wrapped Methods page. In 19 alternating Release pairs with `--method-statistics`, median times for 0.3.16.1 and 0.3.17.1 were 3.005 and 2.861 ms at 10,000 calls and 85.247 and 85.069 ms at 262,144 retained calls. The candidate added 520 warm bytes at both sizes and was slower in 8 of 19 full-history pairs. Large refreshes can still stall the UI. [#189](https://github.com/SEARATS/sp-sounding/issues/189) retains distinct-path scaling and peak memory checks with #63 and #64. Physical input, presentation, mission pacing, and saturated writes were outside the controlled comparison. See the [separate #52 results](#34c--blind-investigation-and-maximum-instrumentation).
 
 ## 3.4g · Hot path and retained invocations
 
@@ -976,7 +976,7 @@ Tested `e93e7398c43956531dd32770691e75b6876bec5f` on `6592f770bf1f2d952e3ff0398e
 
 **Cost and limits.** Relative to [0.3.17.1](#34f--measured-call-paths), arm stayed at 18,955,296 managed bytes, 10,000 warmed callback pairs at zero, and reduction of 11,000 entries at 4,117,168. For 10,000 entries, ranking rose from 9,560 to 9,568 bytes and a single grouped path including ranking from 15,840 to 16,432. The hidden view ran zero reductions, and unchanged frozen review reused its index. The focused wrapped history check allocated 21,000,096 bytes in 93.355 ms for 262,144 calls and 7,936 bytes on warm reuse. These are calling-thread counts outside the 16 MiB recorder pool. They exclude already rented buffers. Sorting a wrapped lane can use another 14 MiB of sample storage, up from 12 MiB.
 
-Large refreshes can stall the UI. [#189](https://github.com/SEARATS/sp-sounding/issues/189) retains peak memory, physical navigation, and the full configuration matrix with #63 and #64 for performance. The menu checks measured no mission pacing or display latency. [#52](https://github.com/SEARATS/sp-sounding/issues/52) remains uncleared for the blind investigation and maximum instrumentation writes.
+Large refreshes can stall the UI. [#189](https://github.com/SEARATS/sp-sounding/issues/189) retains peak memory, physical navigation, and the full configuration matrix with #63 and #64 for performance. The menu checks measured no mission pacing or display latency. See the [separate #52 results](#34c--blind-investigation-and-maximum-instrumentation).
 
 ## 3.4b · Selected hitch
 
@@ -1006,4 +1006,57 @@ All three ZIPs passed strict validation with their published names. Independent 
 | `local.hitch.test` | `Hitch51.Outer` | 1, root | 10 ms |
 | `local.hitch.helper` | `Helper51.Child` | 2, parent 1 | 10 ms |
 
-The three recordings verify accounting and navigation on Windows. The controlled intervals do not measure gameplay pacing or physical input. The blind investigation, maximum writes, and preview remain uncleared under [#52](https://github.com/SEARATS/sp-sounding/issues/52).
+The three recordings verify accounting and navigation on Windows. The controlled intervals do not measure gameplay pacing or physical input. The blind investigation, maximum writes, and preview decision belong to [#52](https://github.com/SEARATS/sp-sounding/issues/52).
+
+## 3.4c · Blind investigation and maximum instrumentation
+
+[#52](https://github.com/SEARATS/sp-sounding/issues/52) · [PR #217](https://github.com/SEARATS/sp-sounding/pull/217) · [Reproduction](../building.md#check-a-broad-investigation-and-a-fresh-focused-recording) · [Targeted UI checks](recording-checks.md#measuring-the-preview-ui)
+
+On 28 December 2026 the maintainer retained the independent 0.3.20.2 results and limited the 0.3.20.3 checks to the Stop correction, nearby regressions, and both mission walkthroughs. The two builds have distinct evidence. The investigation and write checks passed within that scope. **No preview clearance.**
+
+| Sounding | Tested revision | Sounding.dll SHA-256 |
+| --- | --- | --- |
+| 0.3.20.2 | `556c246e05222df6d4fe46e5fc6951498ff4f740` | `853FFB6E2C373F5BF58C5C90C2C687DA5F1E313B3AD469EF15739C9B8FFB8EF0` |
+| 0.3.20.3 | `a348567ce215556eb18cdb90ba70d3a89d7cfa42` | `D172A83761CF20DA4C1C4CEEC9C769352FFA3A5628F1BDDB3B9E3F68C465B3BD` |
+
+Windows 11 build 26300 and Ubuntu 26.04.1 LTS, kernel 7.0.0-56-generic, GE-Proton11-16-x86_64. Both used the x64 player, Sea Power 0.9.3-261116, Unity 6000.0.85f2, BepInEx 5.4.23.2, HarmonyX 2.9.0, Keel 0.9.1, and sp-controls 0.4.0. Game scripts SHA-256 `5E9D1A19FB48FEFDC1647EEAB028021085DC3F34D6151591EC2C6865503A8B44`.
+
+### Sealed investigation on 0.3.20.2
+
+Each player received a fresh private assignment. Seal the owner choice, persist its three-method batch, restart, and seal the method choice from a new hitch. Compare both replays before revealing the assignment. Both owners and methods were identified correctly. All 13 broad and two focused calls per platform agreed live, frozen, and reopened with the independent 1 kHz timeline. Shared ownership, duplicate registration, throws, failed and silent probes, a transpiler, and yielding steps were covered.
+
+P0001, frame 1, main thread 1, spanned [100, 172) ms. The broad leader had 56 ms inclusive and 44 ms self. Both edge directions showed three peer calls of 2, 4, and 6 ms. Median 4, p95 and p99 6, hot path 50, and unexplained time 5 ms. Windows retained call 6 under 3 and Proton call 10 under 7. The focused recordings retained root 2. With the peer unmeasured, observed self rose to 56 ms and unexplained time to 15 ms. These controlled times establish accounting accuracy.
+
+### Separate maximum writes on 0.3.20.2
+
+In fresh processes, install 256 of 300 targets, saturate history, overlap a checkpoint, issue 64 normal and verbose client requests per platform, cancel, retry, and strictly reopen the final. Each retained the last 1,024 calls per method, 262,144 total. One outstanding checkpoint at most, one busy skip, one completion, no other loss, and no callback I/O. The aggregate [§31](../design/cli.md#31--exported-capability-reports-and-v1-io-acceptance) upper bounds include control, logs, checkpoint, outcome, annotation, and final writes.
+
+| Platform | Calls | Overwritten | Peak B / 1 s | Peak B / 10 s | Stop to release |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Windows | 3,684,352 | 3,422,208 | 4,910,497 | 12,905,816 | 5.015 s |
+| Proton | 3,676,160 | 3,414,016 | 4,915,636 | 12,914,839 | 5.028 s |
+
+Setup took 3,766.245 and 5,445.702 ms respectively. Each final had one discontinuity. The first Windows client status took 13.198 s, mostly before request parsing, for an unknown reason. See the PR for full rates, memory, reads, and timing populations. Keep combined performance qualification with [#63](https://github.com/SEARATS/sp-sounding/issues/63).
+
+### Startup, feedback, and Stop
+
+The 0.3.20.1 Windows full-batch Arm blocked for 4,055.4086 ms. Incremental installation in 0.3.20.2 gave first visible rendered status after 73.818 ms with the panel and 112.891 ms with just the indicator. The second missed the 100 ms advisory target. A single patch can still stall. The retained 100 completed starts per platform span neither optional mod, AGI, Pop-Out, and both. Against direct Noesis 0.3.11.1 the worst shared median ratio was 1.04891× against 2×. Count the separate cost of introducing Controls on Keel alone. Two extra Proton attempts required intervention, one candidate WebView stall and one direct baseline exit failure. Both causes remain unknown.
+
+With neither optional mod on Windows, 20 cycles per arm on the direct baseline and 0.3.20.2 passed all 34 measured comparisons without probes. Under probes, manual Stop cut off the recorder’s own LateUpdate and blocked ranking. Version 0.3.20.3 reports `RecorderBoundary` for its selected Update and LateUpdate at installation. Real open calls still prevent unsupported rankings. The full offline suite passed. The Windows repeat retained all 1,737 calls, frame 82, 115.0041 ms self, 127.0717 ms path, and child 870 under 867 on reopen. Two short UI cycles per arm support smoke observations only.
+
+### Mission walkthroughs on 0.3.20.3
+
+Follow the [quick start](../guides/preview.md) in paused Intro 01 Red Sea Breakout at Yorktown. Use AGI 3.0, Pop-Out 2.1, and external Controls first in the main game window at 1920 × 1080. Trigger the separate known sample once per manual Continuous recording. Mark the phase and bookmark, stop, check the slowest frame in Capture, confirm the pinned frame in Mods, and record the lead before following the peer. Save the chosen mod with `SaveBatch`, restart with `Use`, and repeat. Both presets matched one method with zero stale. The broad runs installed 254 of 256 selected from 268 eligible. Both boundary gaps were explicit. The focused runs omitted the peer.
+
+| Platform and capture | P0001 frame | Frame ms | Parent inclusive / self ms | Path ms | Unexplained ms | Saved call / parent |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Windows S0002-C0001 | 251 | 166.0507 | 140.2973 / 116.2856 | 128.3522 | 7.9470 | 17032 / 17029 |
+| Windows S0003-C0001 | 279 | 167.8794 | 142.2574 / 142.2574 | 142.2574 | 25.6220 | 279 / root |
+| Proton S0001-C0001 | 193 | 166.9805 | 140.9739 / 116.5558 | 128.7058 | 7.9222 | 13731 / 13728 |
+| Proton S0002-C0001 | 156 | 165.5410 | 140.7563 / 140.7563 | 140.7563 | 24.7847 | 156 / root |
+
+Both directions showed three peer calls totaling 24.0117 ms on Windows and 24.4181 ms on Proton. The packaged native CLIs, [offline review](../building.md#check-a-selected-hitch), and independent reconstruction agreed on all four final ZIPs with no trace loss. An earlier interrupted Windows attempt correctly withheld ranking after history wrapped. Proton showed installation, hidden-panel progress, the recording ID, removal, and Frozen. The recorder admitted no setup calls and closed before removal. Placement, focus, text entry, tabs, bookmark navigation, both edge directions, hot path, invocation selection, and first Export worked in these runs. No obvious dropped input, duplicate action, or unintended game click was observed.
+
+**Limits.** Two stock Mesa 26.2.4 Proton mission loads stalled before Arm and needed player termination. Both successful mission runs used temporary per-game Mesa 26.0.3 with LLVM 21 and `GALLIUM_THREAD=0`. The cause is unknown. Neither calibration supported UI timing, with 47 and 46 unreadable markers out of 720 respectively. No general Proton support, response parity, display latency, or gameplay pacing follows. Preserve the [#118 restrictions](#331c--integrated-ui-matrix). No fallback package was qualified.
+
+**Phase 3.4.** [#49](https://github.com/SEARATS/sp-sounding/issues/49) combines [ranking](https://github.com/SEARATS/sp-sounding/pull/211), [distributions](https://github.com/SEARATS/sp-sounding/pull/213), [call trees](https://github.com/SEARATS/sp-sounding/pull/214), [hot paths and invocations](https://github.com/SEARATS/sp-sounding/pull/215), [hitch explanation](https://github.com/SEARATS/sp-sounding/pull/216), and both independent results above. The combined path reproduced measured owners, timings, gaps, and bounded history through reopening. The private [#126](https://github.com/SEARATS/sp-sounding/issues/126) handoff covers the scenario, references, limitations, recording recovery, and rollback. Guide capture and release remain separate decisions under the [preview schedule](../preview-schedule.md).

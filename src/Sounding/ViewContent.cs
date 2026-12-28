@@ -40,7 +40,8 @@ namespace Sounding
                 session.DescriptionError ?? (saved ? "Already saved." : blocked));
             s.Enable(ViewCommand.Finish, manual && review && saved, manual && review ? "Export before finishing." : blocked);
             s.Enable(ViewCommand.Discard, manual && review, blocked);
-            s.Label("Message", state == CaptureState.Closing ? "Cleanup is incomplete. Select Retry to finish releasing resources." :
+            s.Label("Message", session.ProbeProgress is string progress ? progress :
+                state == CaptureState.Closing ? "Cleanup is incomplete. Select Retry to finish releasing resources." :
                 !manual ? "External Control owns this capture. Inspection remains available." :
                 !model.ReviewBound(session) ? "Preparing frozen review…" :
                 session.DescriptionError != null ? session.DescriptionError :
@@ -295,7 +296,7 @@ namespace Sounding
             s.Element<Button>("Arm").Visibility = closing ? Visibility.Collapsed : Visibility.Visible;
             s.Element<Button>("Retry").Visibility = closing ? Visibility.Visible : Visibility.Collapsed;
             s.Enable(ViewCommand.Arm, manual && state == CaptureState.Idle && session.ManualError == null && session.DescriptionError == null, session.DescriptionError ?? session.ManualError ?? blocked);
-            s.Enable(ViewCommand.Retry, closing, "No pending cleanup.");
+            s.Enable(ViewCommand.Retry, closing && !session.ProbeWork, "No pending cleanup.");
             s.Enable(ViewCommand.Mark, manual && session.IsSampling, blocked);
             s.Enable(ViewCommand.Freeze, manual && state == CaptureState.Armed, blocked);
             s.Enable(ViewCommand.Stop, manual && session.IsSampling, blocked);

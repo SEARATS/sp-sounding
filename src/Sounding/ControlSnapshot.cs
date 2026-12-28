@@ -83,7 +83,13 @@ namespace Sounding
         private readonly DateTimeOffset? captureStart;
         internal readonly OutcomeWarning? OutcomeWarning;
         internal CaptureFormat Format { get; }
-        internal string State => state.ToString().ToLowerInvariant();
+        // V1 has no public recording until setup commits. Keep the internal state for
+        // revision checks and withhold can_arm during this unavailable idle interval.
+        private const string Preparing = "Preparing manual probes.";
+        private const string Cleanup = "Setup cleanup incomplete.";
+        private string? Unavailable => state == CaptureState.Arming ? Preparing :
+            state == CaptureState.Closing && !captureId.HasValue ? Cleanup : null;
+        internal string State => Unavailable != null ? "idle" : state.ToString().ToLowerInvariant();
 
         /// <summary>Copies a single observation of ownership, capture state, and counters at the supplied revision.</summary>
         internal ControlSnapshot(CaptureSession session, long revision)
@@ -123,7 +129,7 @@ namespace Sounding
             annotationVersion = annotations?.Version ?? 0;
             annotationError = annotations?.Error;
             annotationNative = annotations?.NativeError;
-            var history = session.History;
+            var history = state == CaptureState.Arming ? null : session.History;
             var recording = frozen?.History ?? history;
             requestedSeconds = recording?.RequestedSeconds;
             runReason = recording?.RunCutoffReason;
@@ -153,7 +159,7 @@ namespace Sounding
                     "/Captures/" + Path.GetFileName(Path.GetDirectoryName(path)) + "/" + Path.GetFileName(path);
             exportError = frozen?.ExportError;
             completion = frozen?.Completion.ToString();
-            segment = (frozen?.LastSegment ?? session.CurrentSegment)?.Number ?? 0;
+            segment = state == CaptureState.Arming ? 0 : (frozen?.LastSegment ?? session.CurrentSegment)?.Number ?? 0;
             if ((frozen?.StartTicks ?? history?.StartTicks) is long first)
             {
                 shortPrehistory = frozen?.ShortPrehistory ?? history!.ShortPrehistory;
@@ -212,9 +218,10 @@ namespace Sounding
             checkpointVersion == (session.Checkpoints?.Version ?? 0) &&
             manualMode == session.ManualMode && sessionName == session.SessionName &&
             captureName == session.CaptureName && scenario == session.Scenario &&
-            transitions == (session.Frozen?.Transitions ?? session.History?.Transitions ?? 0) &&
-            latest?.Kind == (session.Frozen?.LatestContext ?? session.History?.LatestContext)?.Kind &&
-            latest?.Title == (session.Frozen?.LatestContext ?? session.History?.LatestContext)?.Title;
+            (state == CaptureState.Arming ||
+                transitions == (session.Frozen?.Transitions ?? session.History?.Transitions ?? 0) &&
+                latest?.Kind == (session.Frozen?.LatestContext ?? session.History?.LatestContext)?.Kind &&
+                latest?.Title == (session.Frozen?.LatestContext ?? session.History?.LatestContext)?.Title);
 
         /// <summary>Checks whether the state used to pin a mutation still belongs to the same revision.</summary>
         internal bool Matches(CaptureSession session) =>
@@ -393,7 +400,7 @@ namespace Sounding
                 OutcomeWarning.Write(json);
             }
             json.WriteBoolean("temporary_numbering", temporary);
-            json.WriteString("recorder_state", state.ToString().ToLowerInvariant());
+            json.WriteString("recorder_state", State);
             json.WriteNumber("state_revision", Revision);
             if (transfer != null)
             {
@@ -406,7 +413,7 @@ namespace Sounding
             json.WriteBoolean("recording", state == CaptureState.Armed || state == CaptureState.Tail);
             json.WriteBoolean("can_arm", state == CaptureState.Idle);
             json.WriteBoolean("ready", true);
-            json.WriteNull("readiness_reason");
+            json.WriteString("readiness_reason", Unavailable);
             json.WriteNumber("poll_interval_ms", settings.Interval);
             json.WriteBoolean("external_control_enabled", settings.Enabled);
             json.WriteBoolean("saved_enabled", settings.Saved);
@@ -545,7 +552,9 @@ namespace Sounding
                 _ = Field("saved_enabled").GetBoolean();
                 string? state = Text("recorder_state");
                 string? session = Text("session_ref");
-                if (Field("can_arm").GetBoolean() != (state == "idle") ||
+                string? reason = Text("readiness_reason");
+                bool unavailable = reason == Preparing || reason == Cleanup;
+                if (Field("can_arm").GetBoolean() != (state == "idle" && !unavailable) ||
                     Field("recording").GetBoolean() != (state == "armed" || state == "tail") ||
                     Field("temporary_numbering").GetBoolean() != (session?.StartsWith("TMP-", StringComparison.Ordinal) == true) ||
                     (session != null && !ValidSession(session, Field("session_guid").GetGuid()))) return false;

@@ -16,6 +16,8 @@ Closing the panel or overlay leaves sampling alone. Closing the recording indica
 
 While idle, click **Freeze on hitch** to switch to **Continuous**. Click again to switch back. The selection applies to **Arm** and **Backslash+U**. You can change it again after releasing the capture. A new game session starts in **Freeze on hitch**.
 
+With method probes selected, press **Arm** once. **Installing** counts attempted methods. Wait for **Armed** before reproducing the slowdown. Check coverage afterward to see which probes succeeded. Stop ends sampling immediately. **Removing** counts the hooks still attached. Wait for **Frozen** to review the recording, or **Idle** after Cancel. If removal fails, open **Capture** and select **Retry** when available.
+
 - **Freeze on hitch** keeps two seconds of follow-up after the first frame lasting at least 50 ms.
 - **Continuous** marks those frames and keeps recording. Use **Freeze** for two more seconds or **Stop now** to end immediately. Export before releasing a recording you want to keep. Periodic summaries are optional.
 
@@ -67,10 +69,14 @@ The selection survives hiding, reopening, and transfer to Pop-Out. You can inspe
 
 Enable [broad discovery](../building.md#check-broad-discovery) or a [focused preset](../building.md#check-a-focused-next-run-preset) before arming manually. Open **Mods** during the recording or after Stop. A baseline capture has no method timings.
 
+Starting with development build 0.3.20.3, Sounding can report up to two failed probes on itself with the reason `RecorderBoundary` in `ranking.json`. These callbacks can stop recording. Their time remains unmeasured. Check other failures and any incomplete-trace warning separately.
+
 1. Choose the interval in **Phases**. **Mods** uses the same Inclusive or Exclusive choice. Choose **Selected frame** to inspect one retained frame and **All frames** to return to the interval.
 2. Start with **Main thread**. The first sort shows measured self time in milliseconds per complete covered frame. For example, 12 ms spread over four covered frames gives 3 ms/frame, even if all the work ran in one frame. Its worst frame cost is then 12 ms. Switch the sort to compare calls or worst frame instead. The thread button cycles through measured worker lanes independently.
 3. Check **eligible**, **instrumented**, and **observed** together. These count discovered bodies, successful probes, and distinct bodies entered in this window. A lower bound means discovery was incomplete. A probe can be installed and record zero calls. An unselected or failed method supplies no timing evidence.
 4. Choose **Methods** beside a mod to see its contributing definitions, attribution, and possible patch targets. **All mods** returns to the list. **Shared** and **Unresolved** keep ambiguous work separate. **Profile this mod next run** queues the first [whole-mod batch](../building.md#check-whole-mod-batches) for one manual Arm in this session. **Clear next run** cancels that choice.
+
+To carry the choice across a restart, [save a focused batch](preview.md#check-the-suspected-mod) while the original binaries are still installed. Keep the broad recording for cross-mod calls. A focused batch selects one owner, so work by an unmeasured peer can appear in the caller’s observed self time.
 
 Read **ms/frame** against the number of complete covered frames, including idle frames. **R** identifies the catalog and **C** the coverage period. A frame spanning a change to the probe set or attribution drops out of the ranking.
 
@@ -80,7 +86,7 @@ In **Methods**, check the thread, coverage slices, and entry count. **Overlap** 
 
 ### Explain a hitch
 
-1. In **Phases**, choose the interval and use **Slowest** or the frame controls to select the hitch. In **Mods**, choose **Selected frame**. Confirm the number and tick interval. The recorded heartbeat is either `player_loop_start` or `update_fallback`. The latter can be one frame out of alignment with other observations.
+1. In **Phases**, choose the interval. In **Capture**, use **Slowest** or the frame controls to select the hitch. In **Mods**, choose **Selected frame**. Confirm the number and tick interval. If the view still shows a previous frame, choose **All frames** and then **Selected frame** again. The recorded heartbeat is either `player_loop_start` or `update_fallback`. The latter can be one frame out of alignment with other observations.
 2. Read **Main** first. In a 55 ms hitch, an **Exclusive** selection might exclude a 10 ms child phase. If the remaining two slices contain 36 ms of measured self time, 9 ms is unexplained. That remainder can include waits, engine work, or unmeasured code. A worker running for 4 ms at the same time does not reduce it.
 3. Check the costliest method beside each contributor. Choose **Methods**, then **Contributor path** for the highest-scoring chain through a contributing call of that method. **Hot path** compares all measured chains on this thread. The two paths can differ. A mod’s total can include several unrelated calls.
 4. Choose **Inspect** on the chain to see an [individual invocation](#inspect-a-measured-invocation). **Parent** and the child rows follow that execution. **Callers** and **Callees** show the method’s grouped paths within the frame. Use **Back** to retrace your steps and **All mods** to return to the hitch contributors. Leave the individual call open at export to [reopen it offline](../building.md#check-a-selected-hitch).

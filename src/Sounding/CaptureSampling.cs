@@ -44,18 +44,38 @@ namespace Sounding
         internal void SampleFrame(long start, long end, Func<long?>? readMemory = null) =>
             session?.SampleFrame(this, start, end, readMemory);
 
-        /// <summary>Disconnects before teardown, retains failed registrations for retry, and reports all failures together.</summary>
-        internal void Release()
+        /// <summary>Counts live targets only. Calibration and rolled-back attempts have already detached.</summary>
+        internal int Remaining
+        {
+            get
+            {
+                int count = 0;
+                if (registrations != null)
+                    foreach (var item in registrations)
+                        if (item is ProbeHook hook && hook.Attached) count++;
+                return count;
+            }
+        }
+
+        /// <summary>Disconnects and releases all registrations, retaining failures for an explicit retry.</summary>
+        internal void Release() => Release(int.MaxValue);
+
+        /// <summary>Disconnects all callbacks immediately and unwinds registrations in reverse order.</summary>
+        /// <param name="probeLimit">Maximum probe registrations to release during this update.</param>
+        /// <returns>True after the last registration has been removed.</returns>
+        /// <exception cref="AggregateException">One or more detachments failed and remain available for retry.</exception>
+        internal bool Release(int probeLimit)
         {
             // An externally retained callback must not keep the session or a later capture alive.
             session = null;
             Counters = null;
             Mission = null;
             if (registrations == null)
-                return;
+                return true;
             List<Exception>? failures = null;
             for (int i = registrations.Count - 1; i >= 0; i--)
             {
+                if (registrations[i] is ProbeHook hook && hook.Attached && probeLimit-- == 0) break;
                 try
                 {
                     registrations[i].Dispose();
@@ -68,7 +88,9 @@ namespace Sounding
             }
             if (failures != null)
                 throw new AggregateException("Capture sampling cleanup failed.", failures);
+            if (registrations.Count != 0) return false;
             registrations = null;
+            return true;
         }
     }
 }

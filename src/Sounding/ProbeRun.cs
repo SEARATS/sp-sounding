@@ -78,9 +78,12 @@ namespace Sounding
         /// <param name="capture">Identity and generation assigned at arm.</param>
         /// <param name="clock">Shared heartbeat clock, also readable on worker threads.</param>
         /// <param name="catalog">Latest discovery, or null for an explicit plan without discovery.</param>
-        /// <remarks>Failed calibration or rollback aborts setup. An isolated target failure leaves peers available.</remarks>
-        internal void Attach(CaptureSampling sampling, MethodInfo[] targets, Action? empty,
-            CaptureSegment capture, SessionClock clock, MethodCatalog? catalog)
+        /// <param name="begin">For interactive setup, assigns the first segment after the last patch attempt.</param>
+        /// <returns>A game-thread cursor yielding the attempted count before each distinct target.</returns>
+        /// <remarks>Advance through completion before opening admission. Failed calibration or rollback aborts setup.
+        /// An isolated target failure leaves peers available. The sampling owner retains all cleanup responsibility.</remarks>
+        internal IEnumerator<int> Install(CaptureSampling sampling, MethodInfo[] targets, Action? empty,
+            CaptureSegment capture, SessionClock clock, MethodCatalog? catalog, Func<CaptureSegment>? begin)
         {
             if (targets.Length == 0 || targets.Length > BroadPlan.Budget)
                 throw new ArgumentOutOfRangeException(nameof(targets));
@@ -90,6 +93,14 @@ namespace Sounding
             foreach (var target in targets)
             {
                 if (!seen.Add(target)) continue;
+                yield return installed.Count + failed.Count;
+                // At cutoff this probe would still be open on the sealing thread. Keep the
+                // attempted key in coverage and leave real open calls subject to truncation.
+                if (Plugin.OwnsCutoff(target))
+                {
+                    failed.Add(target, "RecorderBoundary");
+                    continue;
+                }
                 var hook = ProbeHook.Create(installed.Count);
                 hook.Counts.Closed = true;
                 hook.Counts.Slot = installed.Count;
@@ -112,7 +123,7 @@ namespace Sounding
             var failures = catalog == null || failed.Count == 0 ? null : catalog.Bodies
                 .Where(b => failed.ContainsKey((MethodInfo)b.Identity.Method))
                 .ToDictionary(b => b.Identity.Key, b => failed[(MethodInfo)b.Identity.Method]);
-            Trace = new InvocationTrace(capture, clock, keys, failed: failures)
+            Trace = new InvocationTrace(begin?.Invoke() ?? capture, clock, keys, failed: failures)
                 { FloorMilliseconds = Calibration.Floor * 1000 / Stopwatch.Frequency };
             if (catalog != null) Trace.Publish(catalog);
             foreach (var counts in installed.Values) counts.Trace = Trace;
