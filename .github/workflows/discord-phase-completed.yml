@@ -28,7 +28,7 @@ jobs:
             username: "GitHub",
             allowed_mentions: {parse: []},
             embeds: [{
-              title: ("[Sounding] Build phase complete · " + env.TITLE)[0:256],
+              title: ("[" + env.GITHUB_REPOSITORY + "] Build phase complete · " + env.TITLE)[0:256],
               url: env.LINK,
               color: 38912
             }]
