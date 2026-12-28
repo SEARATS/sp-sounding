@@ -111,11 +111,11 @@ class Guide:
             self.line(LEFT, 59, RIGHT, 59, TEAL, 1.5)
             self.text(LEFT, 103, self.sections[key], 24, BOLD)
 
-    def end(self, *, compact=False):
+    def end(self, *, single_folio=False):
         """Use one current-page label for the guide and retain the proof's navigation sample."""
         self.line(LEFT, 786, RIGHT, 786)
         self.text(LEFT, 806, self.label, 9, BOLD, MUTED)
-        if compact:
+        if single_folio:
             if self.page > 1:
                 self.text(RIGHT, 806, f"Page {self.page}", 10, BOLD, align="right")
         else:
@@ -158,6 +158,74 @@ class Guide:
             y = top + row * scale
             self.line(LEFT + 10, y, x - 10, y, INK, 1.5)
             self.callout(number, LEFT + 10, y)
+
+    def illustrated_group(self, top, caption, image, width, steps):
+        """Keep a centered caption, source-row markers, and paired actions in one group."""
+        if not steps or not 0 < width <= SPAN - 56:
+            raise ValueError("Invalid illustration or empty instruction group")
+        self.figure += 1
+        label = f"Figure {self.figure}"
+        gap = pdfmetrics.stringWidth(label, BOLD, 11) / 2 + 12
+        mid = WIDTH / 2
+        baseline = top + 9
+        self.line(LEFT + 64, baseline - 3.75, mid - gap, baseline - 3.75, "#A8C6C3", 0.9)
+        self.line(mid + gap, baseline - 3.75, RIGHT - 64, baseline - 3.75, "#A8C6C3", 0.9)
+        self.text(mid, baseline, label, 11, BOLD, TEAL, align="center")
+        for line in simpleSplit(caption, BODY, 10.5, SPAN - 128):
+            baseline += 14
+            self.text(mid, baseline, line, 10.5, BODY, MUTED, width=SPAN - 128, align="center")
+
+        y = baseline + 8
+        w, h = image.getSize()
+        scale = width / w
+        x = LEFT + 46 + (SPAN - 56 - width) / 2
+        pad = 7
+        self.box(LEFT, y, SPAN, h * scale + 2 * pad, INK)
+        self.pdf.drawImage(image, x, HEIGHT - y - pad - h * scale, width, h * scale)
+        previous = y - 12
+        for number, row, _, _ in steps:
+            position = y + pad + row * scale
+            if not 0 < row < h or position - previous < 22 or position + 10 > y + 2 * pad + h * scale:
+                raise ValueError(f"Check marker {number} on figure {self.figure}")
+            self.marker(number, LEFT + 18, position)
+            self.line(LEFT + 28, position, x - 4, position, "#FFCA60", 1.5)
+            previous = position
+        y += h * scale + 2 * pad
+        for index, (number, _, lead, detail) in enumerate(steps):
+            y = self.instruction(y, number, lead, detail, index > 0)
+        self.line(LEFT, y, RIGHT, y, "#D1DFDE")
+        return y
+
+    def marker(self, number, x, y):
+        """Use the same badge in the screenshot margin and the matching explanation."""
+        self.pdf.setFillColor(HexColor("#FFCA60"))
+        self.pdf.circle(x, HEIGHT - y, 10.2, stroke=0, fill=1)
+        self.text(x, y + 3.75, str(number), 10.8, BOLD, INK, align="center")
+
+    def instruction(self, top, number, lead, detail, divider):
+        """Wrap the explanation after the bold action and keep a hanging indent."""
+        size, pitch, pad = 10.5, 14, 7
+        x = LEFT + 59
+        width = RIGHT - 16 - x
+        prefix = pdfmetrics.stringWidth(lead + " ", BOLD, size)
+        lines = [""]
+        for word in detail.split():
+            candidate = (lines[-1] + " " + word).strip()
+            if pdfmetrics.stringWidth(candidate, BODY, size) > width - (prefix if len(lines) == 1 else 0):
+                lines.append(word)
+            else:
+                lines[-1] = candidate
+        height = max(32, 2 * pad + pitch * len(lines))
+        self.box(LEFT, top, SPAN, height, "#F0F5F5")
+        if divider:
+            self.line(LEFT + 27, top, RIGHT - 27, top, "#C6D8D6")
+        center = top + max(15, pad + pitch / 2)
+        self.marker(number, LEFT + 38, center)
+        self.text(x, center + 3.5, lead, size, BOLD, width=width)
+        for i, line in enumerate(lines):
+            offset = 0 if i else prefix
+            self.text(x + offset, center + 3.5 + pitch * i, line, size, width=width - offset)
+        return top + height
 
     def detail(self, image, top, region):
         """Clip a pixel rectangle in the PDF, keeping the same reviewed source."""
