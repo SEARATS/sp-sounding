@@ -2,6 +2,8 @@
 
 Use the .NET 10 SDK selected by [`global.json`](../global.json). The plugin targets .NET Standard 2.1 for the Sea Power player, and the client, CLI, and offline fixtures target .NET 10. Open `Sounding.slnx` in Rider to work on all six projects.
 
+For the [offline PDF layout proof](guides/pdf-editions.md#regenerate-the-layout-proof), use the separate Python command and pinned guide dependencies. It needs no game references or package build.
+
 ## Find the installed references
 
 Open **Manage → Browse local files** for Sea Power in Steam. Use that directory as `GameDir`. A build reads these files from the installation with BepInEx set up.
