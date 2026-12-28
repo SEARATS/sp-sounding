@@ -13,13 +13,13 @@ from PIL import Image
 from pypdf import PdfReader
 from reportlab.lib.utils import ImageReader, simpleSplit
 
-from layout import BODY, BOLD, GOLD, INK, LEFT, MIST, MUTED, PAPER, SPAN, TEAL, Guide
+from layout import BODY, BOLD, GOLD, INK, LEFT, MUTED, PAPER, SPAN, TEAL, Guide
 from review import ordered, require
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[2] / "artifacts" / "task-126" / "revision-2"
+ROOT = HERE.parents[2] / "artifacts" / "task-126" / "revision-3"
 INPUTS = ROOT / "inputs"
-EDITION = "d16b88b78a8e6335121b4c939538672a1efd9daa36a4fcf72968630879149cad"
+EDITION = "11e12b3b674c98e22c1ddee45150285bb1cdafe04db02dc094fab0eef176153a"
 
 
 def read_source():
@@ -71,7 +71,7 @@ def cover(g, meta):
     g.text(LEFT + 22, 145, meta["audience"], 12, BODY, PAPER)
     g.text(LEFT + 22, 170, meta["platform"], 10, BOLD, GOLD)
     g.text(LEFT, 216, "INTERNAL REVIEW    /    " + meta["purpose"].upper(), 10, BOLD, TEAL)
-    g.paragraph(LEFT, 239, meta["intro"])
+    g.paragraph(LEFT, 239, meta["intro"], size=10.5, leading=14)
     g.text(LEFT, 292, "CONTENTS", 10, BOLD, MUTED)
     others = list(g.sections)[1:]
     pitch = min(34, 412 / len(others))
@@ -81,41 +81,42 @@ def cover(g, meta):
     for i, field in enumerate(("revision", "guide_revision")):
         g.text(LEFT, 743 + 17 * i, ("Build  " if i == 0 else "Quick start  ") + meta[field],
                9, BODY, MUTED)
-    g.end(compact=True)
+    g.end(single_folio=True)
 
 
 def chapter(g, key, lines, meta, figures):
-    """Start numbering at the task heading and continue across all of its figures."""
+    """Keep each figure with its actions and continue numbering until the next task."""
     g.begin(key, lines[0])
-    y = 124
     expected = [g.sections[key]]
-    steps = []
+    markers = []
     next_step = 1
+    y = 121
     index = 1
     while index < len(lines):
         line = lines[index]
         index += 1
         if line.startswith("!["):
-            require(not steps, "Missing numbered action")
             match = re.fullmatch(r"!\[(.+)\]\(([a-z]+)\.png\) ([0-9,]+)", line)
             require(match, f"Bad figure in {key}")
             caption, item, coords = match.groups()
             image = screenshot(item, meta)
             require(item not in figures, f"Repeated image {item}")
             figures[item] = (g.page, image.getSize(), sha256(image.getRGBData()).digest())
-            w, h = image.getSize()
-            rows = [int(n) for n in coords.split(",")]
-            require(all(0 < n < h for n in rows), f"Callout outside {item}")
-            width = min(SPAN - 45, meta["widths"].get(item, SPAN - 45))
-            ratio = width / w
-            require(all((b - a) * ratio >= 22 for a, b in zip(rows, rows[1:])), "Callout overlap")
-            g.screenshot(image, y + 10, rows, width=width, first_step=next_step)
-            y += h * ratio + 35
-            g.caption(y, caption)
-            expected.extend([f"Figure {g.figure}", caption])
-            y += 18 + 14 * (len(simpleSplit(caption, BODY, 10, SPAN - 61)) - 1)
-            steps = list(range(next_step, next_step + len(rows)))
-            next_step += len(rows)
+            steps = []
+            expected.extend([f"Figure {g.figure + 1}", caption])
+            for row in coords.split(","):
+                action = re.fullmatch(r"(\d+)\. \*\*(.+?)\*\* (.+)", lines[index]
+                                      if index < len(lines) else "")
+                number = next_step
+                require(action and int(action[1]) == number, f"Check step {number} for {item}")
+                steps.append((number, int(row), action[2], action[3]))
+                expected.extend([action[2], action[3]])
+                index += 1
+                next_step += 1
+            markers.extend([str(step[0]) for step in steps] * 2)
+            width = meta["widths"].get(item, SPAN - 56)
+            y = g.illustrated_group(y, caption, image, width, steps)
+            y += 16
         elif line.startswith("    "):
             commands = [line.strip()]
             while index < len(lines) and lines[index].startswith("    "):
@@ -123,32 +124,34 @@ def chapter(g, key, lines, meta, figures):
                 index += 1
             g.code(y, commands)
             expected.extend(commands)
-            y += 26 + 21 * len(commands)
+            y += 30 + 21 * len(commands)
         elif line.startswith("### "):
             g.text(LEFT, y + 12, line[4:], 12, BOLD, TEAL)
             expected.append(line[4:])
             y += 22
         else:
+            require(not re.match(r"^\d+\. ", line), f"Orphan action on page {g.page}")
             note = line.startswith("> ")
-            numbered = re.match(r"^(\d+)\. ", line)
-            if numbered:
-                require(steps and steps.pop(0) == int(numbered[1]), "Unmatched step")
-                g.text(LEFT + 10, y + 12, numbered[1] + ".", 11, BOLD, TEAL, align="center")
-                line = line[numbered.end():]
-            if note:
-                line = line[2:]
-            offset = 35 if numbered else 12 if note else 0
-            width = SPAN - offset - (12 if note else 0)
-            height = len(simpleSplit(line, BODY, 11, width)) * 15
-            if note:
-                g.box(LEFT, y, SPAN, height + 14, MIST)
-                g.box(LEFT, y, 3, height + 14, TEAL)
-            g.paragraph(LEFT + offset, y + (18 if note else 12), line, width, 11, 15, 6)
+            offset = 14 if note else 0
+            line = line.removeprefix("> ")
+            top = y
+            if note and line.startswith("**"):
+                heading, line = line[2:].split("** ", 1)
+                g.text(LEFT + offset, y + 10, heading, 11.6, BOLD, TEAL)
+                expected.append(heading)
+                y += 17
+            size, pitch = 10.5, 14
+            width = SPAN - offset - 2
+            height = len(simpleSplit(line, BODY, size, width)) * pitch
+            g.paragraph(LEFT + offset, y + 11, line, width, size, pitch, 7)
             expected.append(line)
-            y += height + (23 if note else 10)
-    require(not steps and y <= 744, f"Review page {g.page}, content ends at {y:.1f}")
-    g.end(compact=True)
-    return expected, next_step - 1
+            y += height
+            if note:
+                g.box(LEFT, top, 3, y - top + 2, TEAL)
+            y += 8
+    require(y <= 789, f"Review page {g.page}, content ends at {y:.1f}")
+    g.end(single_folio=True)
+    return expected, markers
 
 
 def verify(pdf, sections, expected, meta, figures):
@@ -179,13 +182,11 @@ def verify(pdf, sections, expected, meta, figures):
         approved = [(size, digest) for p, size, digest in figures.values() if p == i]
         require(sorted(embedded) == sorted(approved), f"Check embedded pixels on page {i}")
         text = page.extract_text()
-        content, count = expected[i - 1]
+        content, markers = expected[i - 1]
         footer = ["Preview " + meta["version"]]
         if i > 1:
             footer.append(f"Page {i}")
-            numbers = [str(step) for step in range(1, count + 1)]
-            require(re.findall(r"^(\d+)$", text, re.MULTILINE) == numbers, f"Markers on {i}")
-            require(re.findall(r"^(\d+)\.$", text, re.MULTILINE) == numbers, f"Steps on {i}")
+            require(re.findall(r"^(\d+)$", text, re.MULTILINE) == markers, f"Marker pairs on {i}")
             require("Contents" not in text and not re.search(r"\d+ / \d+$", text), "Extra footer")
         ordered(text, [*content, *footer])
         require(re.findall(r"Page (\d+)", text) == [str(t) for t in want or [i]], "References")
@@ -210,7 +211,7 @@ def main():
     guide.save()
     data = stream.getvalue()
     verify(data, sections, expected, meta, figures)
-    path = ROOT / f"Sounding-Preview-{meta['version']}-investigation-r2.pdf"
+    path = ROOT / f"Sounding-Preview-{meta['version']}-investigation-r3.pdf"
     path.write_bytes(data)
     print(f"{len(sections)} pages, {len(figures)} figures, {len(data)} bytes")
     print(path.name, sha256(data).hexdigest())

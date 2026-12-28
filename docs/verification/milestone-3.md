@@ -1081,7 +1081,7 @@ This result covers the shared layout and offline generation only. No plugin or p
 
 ## 3.6b · Illustrated investigation
 
-**Reopened.** [#126](https://github.com/SEARATS/sp-sounding/issues/126) remains blocked by [#225](https://github.com/SEARATS/sp-sounding/issues/225). Both private editions below depict the rejected UI. Verify fresh permission, a matching build, and new figures on both platforms before acceptance. [#127](https://github.com/SEARATS/sp-sounding/issues/127) waits for the approved replacement and closure of #126.
+**Reopened.** [#126](https://github.com/SEARATS/sp-sounding/issues/126) remains blocked by [#225](https://github.com/SEARATS/sp-sounding/issues/225). The private editions below depict the rejected UI. Verify fresh permission, a matching build, and new figures on both platforms before acceptance. [#127](https://github.com/SEARATS/sp-sounding/issues/127) waits for the approved replacement and closure of #126.
 
 ### Original private guide
 
@@ -1111,3 +1111,7 @@ Figures 19–23 show a failed export caused by a file blocking a disposable dire
 On Windows, `python docs/guides/pdf/investigation.py` produced `Sounding-Preview-0.3.20.3-investigation-r2.pdf`, 16 A4 pages, 25 figures, 1,878,980 bytes, SHA-256 `38afe050e66ade4bc80b92186af6233ab28b17e516e78026546548ff51cbe555`. The cover counts as page 1. Page 2 starts with overlay placement and has one current-page footer. Recovery on page 10 uses callouts 1 through 4 across the figures. Page 15 explains how the cost of repeated probes can change the result. The six-file and startup checks are outside the walkthrough.
 
 The two recordings, selected calls, and retained 0.3.20.3 screenshots match the original private sources. Strict Windows CLI validation and the development reader reproduced both selections. Clean LF and CRLF builds matched byte for byte. The separate five-page #125 proof stayed identical. Altered input checks rejected substitutions. Reviewed every page in color and dense pages in grayscale. Verified physical numbering, callout and instruction pairs, captions, 15 contents links, 16 bookmarks, and command extraction. No new game capture or Ubuntu PDF check took place for revision 2. The original platform results apply only to the original edition. No release or reader testing is authorized.
+
+### Private guide revision 3
+
+[PR #228](https://github.com/SEARATS/sp-sounding/pull/228) merged revision 2 and the approval rules at `9004f58`. The approved page 14 layout now applies to all 25 figures in the [private investigation](../guides/pdf-editions.md#regenerate-the-private-investigation). On Windows, `python docs/guides/pdf/investigation.py` produced `Sounding-Preview-0.3.20.3-investigation-r3.pdf`, 16 A4 pages, 1,885,375 bytes, SHA-256 `2fe8166de7a04f2b83b1f0db8ad7fb015b7f13d9f7646cfeaa49d37ff564ed1b`. All 37 target and instruction pairs matched. Checked centered labels and captions, uniform spacing, page numbers, contents, bookmarks, unchanged screenshots, and command text. The [documentation standard](../documentation-design.md) applies across the project. The pictured UI remains rejected. No new game capture, Ubuntu run, reader approval, or task closure.

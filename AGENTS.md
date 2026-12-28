@@ -20,6 +20,10 @@ Apply established UI and UX practices across Sounding, including future views. G
 
 Before implementing a UI change, produce an annotated mock screenshot or diagram for each affected aspect and meaningful state. Review them with Luke in dedicated design sessions. Record the exact revision he explicitly approves for each one. Build only the approved design. If it changes, return the revised visual for approval first. Compare the implemented screens with those references and verify the underlying behavior separately. Keep mockups distinct from actual build evidence. [Phase 3.5](docs/implementation-plan.md#35--rework-the-interface-and-visualize-mod-and-caller-performance)
 
+## Documentation design
+
+Apply the [Sounding documentation design standard](docs/documentation-design.md) to every new or revised document, including Markdown, PDFs, diagrams, examples, and release notes. Keep each figure with its centered, inset label and caption, the marked image, and its attached explanations. Use the same numbered marker for the target and its instruction. Review the rendered result in the intended format.
+
 ## Code documentation
 
 Follow the [code documentation standard](docs/code-documentation.md) for new and changed code. Keep a dedicated file header, give integration methods full XML contracts, and summarize other methods, including private helpers and tests. Explain only the decisions and declarations a reader could easily misunderstand. Check the comments against the implementation and review new XML warnings. Use the [scheduled passes](docs/implementation-plan.md#milestone-2-code-documentation) for the remaining files.
