@@ -1,0 +1,19 @@
+{
+  "title": "Sounding",
+  "edition": "Preview",
+  "purpose": "Layout proof",
+  "audience": "Guide reviewers",
+  "platform": "Windows 10 (19045), offline CLI",
+  "version": "0.3.20.3",
+  "revision": "a348567ce215556eb18cdb90ba70d3a89d7cfa42",
+  "guide_revision": "18fc3995a7925767ed8dd13d5cd1202a0a2c9bfa",
+  "source_date_epoch": 1798479634,
+  "help": {
+    "file": "help.png",
+    "sha256": "1cf063b59d6a1d538bfbd92ce9b12b5691a82cce423062e4a66681dc0cf181b8",
+    "cli_sha256": "1c64fb9012a1ba853ab0ed72fdea71e30179aec6c7f89dfa4904b3ca772511c4",
+    "display": "Windows Forms text box, 96 dpi, 100%, Consolas 32 px",
+    "command": "sounding-cli help help",
+    "scenario": "Standalone help, no game, mods, or recording"
+  }
+}

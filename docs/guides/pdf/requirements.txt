@@ -1,0 +1,7 @@
+# Sounding guide tools
+# Purpose: reproduce the offline PDF proof on Python 3.12.
+# Responsibilities: pin the writer, its dependencies, and the independent reader.
+reportlab==4.4.9
+pillow==13.0.0
+charset-normalizer==3.5.2
+pypdf==6.21.4
