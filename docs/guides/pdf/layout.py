@@ -111,15 +111,19 @@ class Guide:
             self.line(LEFT, 59, RIGHT, 59, TEAL, 1.5)
             self.text(LEFT, 103, self.sections[key], 24, BOLD)
 
-    def end(self):
-        """Close each page with edition, version, contents link, and folio."""
+    def end(self, *, compact=False):
+        """Use one current-page label for the guide and retain the proof's navigation sample."""
         self.line(LEFT, 786, RIGHT, 786)
         self.text(LEFT, 806, self.label, 9, BOLD, MUTED)
-        if self.page > 1:
-            self.text(416, 806, "Contents", 9, BOLD, TEAL)
-            self.pdf.linkRect("", next(iter(self.sections)), (412, HEIGHT - 811, 470, HEIGHT - 794),
-                              relative=0, thickness=0)
-        self.text(RIGHT, 806, f"{self.page} / {len(self.sections)}", 9, BOLD, align="right")
+        if compact:
+            if self.page > 1:
+                self.text(RIGHT, 806, f"Page {self.page}", 10, BOLD, align="right")
+        else:
+            if self.page > 1:
+                self.text(416, 806, "Contents", 9, BOLD, TEAL)
+                self.pdf.linkRect("", next(iter(self.sections)), (412, HEIGHT - 811, 470, HEIGHT - 794),
+                                  relative=0, thickness=0)
+            self.text(RIGHT, 806, f"{self.page} / {len(self.sections)}", 9, BOLD, align="right")
         self.pdf.showPage()
 
     def caption(self, y, value):
@@ -141,8 +145,8 @@ class Guide:
         self.pdf.circle(x, HEIGHT - y, 10, fill=1, stroke=0)
         self.text(x, y + 3.5, str(number), 10, BOLD, align="center")
 
-    def screenshot(self, image, top, markers, *, width=SPAN - 45):
-        """Center the view in the figure column and mark the specified source pixel rows."""
+    def screenshot(self, image, top, markers, *, width=SPAN - 45, first_step=1):
+        """Center the image and continue the current task's callout sequence."""
         if not 0 < width <= SPAN - 45:
             raise ValueError("Screenshot outside figure column")
         x = LEFT + 35 + (SPAN - 45 - width) / 2
@@ -150,7 +154,7 @@ class Guide:
         scale = width / w
         self.box(x - 10, top - 10, width + 20, h * scale + 20, INK)
         self.pdf.drawImage(image, x, HEIGHT - top - h * scale, width, h * scale)
-        for number, row in enumerate(markers, 1):
+        for number, row in enumerate(markers, first_step):
             y = top + row * scale
             self.line(LEFT + 10, y, x - 10, y, INK, 1.5)
             self.callout(number, LEFT + 10, y)
