@@ -1061,7 +1061,13 @@ Both directions showed three peer calls totaling 24.0117 ms on Windows and 24.41
 
 **Phase 3.4.** [#49](https://github.com/SEARATS/sp-sounding/issues/49) combines [ranking](https://github.com/SEARATS/sp-sounding/pull/211), [distributions](https://github.com/SEARATS/sp-sounding/pull/213), [call trees](https://github.com/SEARATS/sp-sounding/pull/214), [hot paths and invocations](https://github.com/SEARATS/sp-sounding/pull/215), [hitch explanation](https://github.com/SEARATS/sp-sounding/pull/216), and both independent results above. The combined path reproduced measured owners, timings, gaps, and bounded history through reopening. The private [#126](https://github.com/SEARATS/sp-sounding/issues/126) handoff covers the scenario, references, limitations, recording recovery, and rollback. Guide capture and release remain separate decisions under the [preview schedule](../preview-schedule.md).
 
-## 3.5a · Offline PDF layout
+## 3.5 · Interface rework and performance views
+
+[#225](https://github.com/SEARATS/sp-sounding/issues/225) is open. The owner rejected the layout in the private investigation. The [design reviews and implementation checks](planned-tests.md#interface-rework-and-performance-views) have no accepted result yet. Retain the measured findings and limitations of phases 3.3.1 and 3.4. Apply [separate approvals for designs, merges, and task closures](../../AGENTS.md#phase-35-and-36-approvals) in 3.5 and 3.6.
+
+<a id="35a--offline-pdf-layout"></a>
+
+## 3.6a · Offline PDF layout
 
 [#125](https://github.com/SEARATS/sp-sounding/issues/125) · [PR #219](https://github.com/SEARATS/sp-sounding/pull/219) · [Tested source c1d72c0](https://github.com/SEARATS/sp-sounding/commit/c1d72c00b59aa2662ae741ec47ade78fca5f9e61) · [Reproduction and page checks](../guides/pdf-editions.md#regenerate-the-layout-proof)
 
@@ -1069,11 +1075,17 @@ On Windows 10 build 19045, `python docs/guides/pdf/proof.py` produced `Sounding-
 
 All five A4 pages passed visual review in color and grayscale with Poppler 26.11.0. The corrected peak marker stays visible, the frame scale reads in order, and the two-page table keeps all 20 descriptions with their commands and inline options intact. Both numbered callouts, the enlarged detail, and all three captions match. pypdf 6.21.4 verified both embedded Vera fonts and Unicode maps, searchable text order, five bookmarks, the printed references, twelve internal links, and the pinned guide URL. PDFium and pdfplumber recovered both command lines intact. Running the copied examples returned `0.3.20.3` and all 17 lines of help, both with exit code 0.
 
-This result covers the shared layout and offline generation only. No plugin or package changed. The [investigation](#35b--illustrated-investigation) and reader walkthroughs have separate checks under [#123](https://github.com/SEARATS/sp-sounding/issues/123). No invitation or distribution is approved.
+This result covers the shared layout and offline generation only. No plugin or package changed. The [investigation](#36b--illustrated-investigation) and reader walkthroughs have separate checks under [#123](https://github.com/SEARATS/sp-sounding/issues/123). No invitation or distribution is approved.
 
-## 3.5b · Illustrated investigation
+<a id="35b--illustrated-investigation"></a>
 
-[#126](https://github.com/SEARATS/sp-sounding/issues/126) · [PR #220](https://github.com/SEARATS/sp-sounding/pull/220) · [Tested generator b0c922d](https://github.com/SEARATS/sp-sounding/commit/b0c922d35555d3954fdef5bc6631694d721a48d1) · [Private regeneration and page checks](../guides/pdf-editions.md#regenerate-the-private-investigation)
+## 3.6b · Illustrated investigation
+
+**Reopened.** [#126](https://github.com/SEARATS/sp-sounding/issues/126) remains blocked by [#225](https://github.com/SEARATS/sp-sounding/issues/225). Both private editions below depict the rejected UI. Verify fresh permission, a matching build, and new figures on both platforms before acceptance. [#127](https://github.com/SEARATS/sp-sounding/issues/127) waits for the approved replacement and closure of #126.
+
+### Original private guide
+
+[#126](https://github.com/SEARATS/sp-sounding/issues/126) · [PR #220](https://github.com/SEARATS/sp-sounding/pull/220) · [Tested generator b0c922d](https://github.com/SEARATS/sp-sounding/commit/b0c922d35555d3954fdef5bc6631694d721a48d1) · [Original regeneration and page checks](https://github.com/SEARATS/sp-sounding/blob/b26026b6f0664a064a41a9955ce6e4f9e4adc1f3/docs/guides/pdf-editions.md#regenerate-the-private-investigation)
 
 **Internal review only.** `python docs/guides/pdf/investigation.py` produced `Sounding-Preview-0.3.20.3-investigation.pdf`, 18 A4 pages, 28 figures, 1,914,593 bytes, SHA-256 `95812bc5d58de928adc2ca3b4b6a8ba5e82d2c623e8bea1f94b7988cf4a7213b`. The [quick start at abd7c4d](https://github.com/SEARATS/sp-sounding/blob/abd7c4d79733bc01b229c2307d3a0687334891ce/docs/guides/preview.md) and private Markdown use new captures of [0.3.20.3 at a348567](https://github.com/SEARATS/sp-sounding/commit/a348567ce215556eb18cdb90ba70d3a89d7cfa42). Both guests matched the six files, including Sounding.dll SHA-256 `d172a83761cf20da4c1c4ceec9c769352ffa3a5628f1bddb3b9e3f68c465b3bd`. Keel 0.9.1 reported Sounding and bundled Controls 0.4.0 running on Sea Power 0.9.3-261116, 1920 × 1080, with neither optional UI mod. The existing BepInEx Unity log writer error appeared on both. The plugin logs, reports, and recording checks were available.
 
@@ -1091,3 +1103,11 @@ Figures 19–23 show a failed export caused by a file blocking a disposable dire
 **Document checks.** Clean LF and CRLF builds reproduced the exact PDF and preserved the separate five-page proof. Missing inputs and changes to the manifest, Markdown, or image were rejected. Enlarged the version detail, corrected crop edges and spacing, masked the destination, grouped the settings, and quoted paths. Checked all pages in color and dense pages in grayscale. Poppler 26.11.0 on Windows 10 build 19045 and 26.01.0 on Ubuntu 26.04.1 rendered identical pixels at 870 pixels high. All 51 internal links, 18 bookmarks, embedded images and fonts, captions, page references, and copied examples checked out.
 
 **Limits.** The fresh GE-Proton11-16-x86_64 capture stops at the menu. Ubuntu verified the PDF and both Windows recordings with its native CLI. In the separate #52 walkthrough, two stock Mesa 26.2.4 mission loads stalled before Arm. Both successful missions used temporary per-game Mesa 26.0.3 with LLVM 21 and `GALLIUM_THREAD=0`. UI timing was unscored. Preserve the [#118 restrictions](#331c--integrated-ui-matrix). No fallback, general Proton support, display latency, or pacing was established. [#127](https://github.com/SEARATS/sp-sounding/issues/127) owns independent first-time reader checks. No invitation, publication, or distribution was authorized.
+
+### Private guide revision 2
+
+[Generator 4ad9bba](https://github.com/SEARATS/sp-sounding/commit/4ad9bba94ea22f9c0eced1e51bb961ab5b7f5c7c) · [Regeneration and review](../guides/pdf-editions.md#regenerate-the-private-investigation)
+
+On Windows, `python docs/guides/pdf/investigation.py` produced `Sounding-Preview-0.3.20.3-investigation-r2.pdf`, 16 A4 pages, 25 figures, 1,878,980 bytes, SHA-256 `38afe050e66ade4bc80b92186af6233ab28b17e516e78026546548ff51cbe555`. The cover counts as page 1. Page 2 starts with overlay placement and has one current-page footer. Recovery on page 10 uses callouts 1 through 4 across the figures. Page 15 explains how the cost of repeated probes can change the result. The six-file and startup checks are outside the walkthrough.
+
+The two recordings, selected calls, and retained 0.3.20.3 screenshots match the original private sources. Strict Windows CLI validation and the development reader reproduced both selections. Clean LF and CRLF builds matched byte for byte. The separate five-page #125 proof stayed identical. Altered input checks rejected substitutions. Reviewed every page in color and dense pages in grayscale. Verified physical numbering, callout and instruction pairs, captions, 15 contents links, 16 bookmarks, and command extraction. No new game capture or Ubuntu PDF check took place for revision 2. The original platform results apply only to the original edition. No release or reader testing is authorized.

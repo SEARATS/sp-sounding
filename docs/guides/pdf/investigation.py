@@ -17,9 +17,9 @@ from layout import BODY, BOLD, GOLD, INK, LEFT, MIST, MUTED, PAPER, SPAN, TEAL, 
 from review import ordered, require
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[2] / "artifacts" / "task-126"
+ROOT = HERE.parents[2] / "artifacts" / "task-126" / "revision-2"
 INPUTS = ROOT / "inputs"
-EDITION = "81cabb9753ac88abd3fd7239dd19f5ffdbee54ee477c2da9f4644dd6493029d9"
+EDITION = "d16b88b78a8e6335121b4c939538672a1efd9daa36a4fcf72968630879149cad"
 
 
 def read_source():
@@ -81,15 +81,16 @@ def cover(g, meta):
     for i, field in enumerate(("revision", "guide_revision")):
         g.text(LEFT, 743 + 17 * i, ("Build  " if i == 0 else "Quick start  ") + meta[field],
                9, BODY, MUTED)
-    g.end()
+    g.end(compact=True)
 
 
 def chapter(g, key, lines, meta, figures):
-    """Place each screenshot next to its numbered instructions and keep the caption attached."""
+    """Start numbering at the task heading and continue across all of its figures."""
     g.begin(key, lines[0])
     y = 124
     expected = [g.sections[key]]
     steps = []
+    next_step = 1
     index = 1
     while index < len(lines):
         line = lines[index]
@@ -108,12 +109,13 @@ def chapter(g, key, lines, meta, figures):
             width = min(SPAN - 45, meta["widths"].get(item, SPAN - 45))
             ratio = width / w
             require(all((b - a) * ratio >= 22 for a, b in zip(rows, rows[1:])), "Callout overlap")
-            g.screenshot(image, y + 10, rows, width=width)
+            g.screenshot(image, y + 10, rows, width=width, first_step=next_step)
             y += h * ratio + 35
             g.caption(y, caption)
             expected.extend([f"Figure {g.figure}", caption])
             y += 18 + 14 * (len(simpleSplit(caption, BODY, 10, SPAN - 61)) - 1)
-            steps = list(range(1, len(rows) + 1))
+            steps = list(range(next_step, next_step + len(rows)))
+            next_step += len(rows)
         elif line.startswith("    "):
             commands = [line.strip()]
             while index < len(lines) and lines[index].startswith("    "):
@@ -131,7 +133,7 @@ def chapter(g, key, lines, meta, figures):
             numbered = re.match(r"^(\d+)\. ", line)
             if numbered:
                 require(steps and steps.pop(0) == int(numbered[1]), "Unmatched step")
-                g.callout(numbered[1], LEFT + 10, y + 10)
+                g.text(LEFT + 10, y + 12, numbered[1] + ".", 11, BOLD, TEAL, align="center")
                 line = line[numbered.end():]
             if note:
                 line = line[2:]
@@ -145,11 +147,8 @@ def chapter(g, key, lines, meta, figures):
             expected.append(line)
             y += height + (23 if note else 10)
     require(not steps and y <= 744, f"Review page {g.page}, content ends at {y:.1f}")
-    keys = list(g.sections)
-    target = keys[g.page] if g.page < len(keys) else keys[1]
-    g.link(target, 767, "Next    /    " + g.sections[target] if target != keys[1] else "Start again")
-    g.end()
-    return expected
+    g.end(compact=True)
+    return expected, next_step - 1
 
 
 def verify(pdf, sections, expected, meta, figures):
@@ -163,8 +162,8 @@ def verify(pdf, sections, expected, meta, figures):
             "Cover metadata")
     ids = {p.indirect_reference.idnum: i for i, p in enumerate(doc.pages, 1)}
     for i, page in enumerate(doc.pages, 1):
-        links = [link.get_object() for link in page["/Annots"]]
-        want = list(range(2, n + 1)) if i == 1 else [i + 1 if i < n else 2, 1]
+        links = [link.get_object() for link in page.get("/Annots", [])]
+        want = list(range(2, n + 1)) if i == 1 else []
         require(all("/A" not in link and link["/Subtype"] == "/Link" for link in links)
                 and [ids[link["/Dest"][0].idnum] for link in links] == want, f"Links on {i}")
         for ref in page["/Resources"]["/Font"].get_object().values():
@@ -180,9 +179,16 @@ def verify(pdf, sections, expected, meta, figures):
         approved = [(size, digest) for p, size, digest in figures.values() if p == i]
         require(sorted(embedded) == sorted(approved), f"Check embedded pixels on page {i}")
         text = page.extract_text()
-        content = expected[i - 1] if i > 1 else ["CONTENTS", *list(sections.values())[1:]]
-        ordered(text, [*content, "Preview " + meta["version"], f"{i} / {n}"])
-        require(re.findall(r"Page (\d+)", text) == [str(t) for t in want if t != 1], "References")
+        content, count = expected[i - 1]
+        footer = ["Preview " + meta["version"]]
+        if i > 1:
+            footer.append(f"Page {i}")
+            numbers = [str(step) for step in range(1, count + 1)]
+            require(re.findall(r"^(\d+)$", text, re.MULTILINE) == numbers, f"Markers on {i}")
+            require(re.findall(r"^(\d+)\.$", text, re.MULTILINE) == numbers, f"Steps on {i}")
+            require("Contents" not in text and not re.search(r"\d+ / \d+$", text), "Extra footer")
+        ordered(text, [*content, *footer])
+        require(re.findall(r"Page (\d+)", text) == [str(t) for t in want or [i]], "References")
         for command in meta["commands"]:
             if command in content:
                 require(command in text.splitlines(), f"Broken command on {i}")
@@ -197,14 +203,14 @@ def main():
     sections = {"cover": "Contents", **{str(i): t for i, t in enumerate(chapters, 1)}}
     guide = Guide(stream, meta, sections)
     cover(guide, meta)
-    figures, expected = {}, [[]]
+    figures, expected = {}, [(["CONTENTS", *list(chapters)], 0)]
     for i, lines in enumerate(chapters.values(), 1):
         expected.append(chapter(guide, str(i), lines, meta, figures))
     require(set(figures) == set(meta["images"]), "Unaccounted figure")
     guide.save()
     data = stream.getvalue()
     verify(data, sections, expected, meta, figures)
-    path = ROOT / f"Sounding-Preview-{meta['version']}-investigation.pdf"
+    path = ROOT / f"Sounding-Preview-{meta['version']}-investigation-r2.pdf"
     path.write_bytes(data)
     print(f"{len(sections)} pages, {len(figures)} figures, {len(data)} bytes")
     print(path.name, sha256(data).hexdigest())
