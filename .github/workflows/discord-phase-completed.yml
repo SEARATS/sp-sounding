@@ -15,23 +15,7 @@ jobs:
       contains(fromJSON('[3, 7, 11, 15, 19, 24, 28, 92, 93, 32, 37, 41, 45, 94, 49, 123, 54, 58, 62, 124, 66]'), github.event.issue.number)
     runs-on: ubuntu-latest
     steps:
-      - name: Post phase completion to Discord
-        shell: bash
-        env:
-          WEBHOOK: ${{ secrets.DISCORD_FEED_WEBHOOK }}
-          TITLE: ${{ github.event.issue.title }}
-          LINK: ${{ github.event.issue.html_url }}
-        run: |
-          : "${WEBHOOK:?Set the DISCORD_FEED_WEBHOOK Actions secret}"
-
-          jq -n '{
-            username: "GitHub",
-            allowed_mentions: {parse: []},
-            embeds: [{
-              title: ("[" + env.GITHUB_REPOSITORY + "] Build phase complete · " + env.TITLE)[0:256],
-              url: env.LINK,
-              color: 38912
-            }]
-          }' | curl --silent --show-error --fail --max-time 20 --output /dev/null \
-            --proto '=https' --url-query 'wait=true' --header 'Content-Type: application/json' \
-            --data-binary @- -- "$WEBHOOK"
+      - uses: SEARATS/sp-actions/discord@3857888a42f95b89399b92ac638ebf5350eeda6e # v1.0.0
+        with:
+          kind: phase
+          webhook: ${{ secrets.DISCORD_FEED_WEBHOOK }}
